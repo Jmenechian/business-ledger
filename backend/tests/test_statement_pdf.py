@@ -129,3 +129,37 @@ def test_unsupported_unicode_is_represented_explicitly_instead_of_missing_glyphs
     assert "[U+4E2D]" in text
     assert "[U+1F600]" in text
     assert "código Unicode" not in text
+
+
+def test_negative_saldos_are_red_without_changing_signed_text_or_other_colors():
+    report = synthetic_statement()
+    report = replace(
+        report,
+        rows=(
+            replace(report.rows[0], saldo=-7.5),
+            replace(report.rows[1], saldo=1234),
+            replace(report.rows[2], saldo=0),
+        ),
+        final_balance=-7.5,
+    )
+    reader = PdfReader(BytesIO(render_statement(report)))
+    fragments = []
+
+    def capture(text, cm, tm, font, size):
+        fragments.append((text.strip(), tuple(color)))
+
+    color = [0, 0, 0]
+
+    def operator(op, args, cm, tm):
+        if op == b"rg":
+            color[:] = map(float, args)
+
+    reader.pages[0].extract_text(visitor_text=capture, visitor_operand_before=operator)
+    red = tuple(channel / 255 for channel in (180, 35, 24))
+    for text in ("$ -7,5", "SALDO FINAL: $ -7,5"):
+        actual = next(rgb for value, rgb in fragments if value == text)
+        assert all(abs(a - b) < 0.00001 for a, b in zip(actual, red))
+    for text in ("$ 1.234", "$ 0"):
+        assert next(rgb for value, rgb in fragments if value == text) == (0.066667,) * 3
+    # The payment amount keeps the existing blue presentation.
+    assert next(rgb for value, rgb in fragments if value == "$ 44.300") == (0.086275, 0.301961, 1)
