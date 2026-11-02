@@ -5,6 +5,10 @@ test("chooses a customer price explicitly without changing the draft fields", as
 }, info) => {
   await page.goto("/?demo=1");
   await page
+    .locator(".accounts-list")
+    .getByRole("button", { name: /Taller Aurora/ })
+    .click();
+  await page
     .getByRole("button", { name: "Nueva entrega", exact: true })
     .click();
   await page.getByLabel("Detalle").fill("remras de algodon");

@@ -19,6 +19,7 @@ import {
   Download,
 } from "@lucide/vue";
 import ClientSidebar from "./components/ClientSidebar.vue";
+import AccountsOverview from "./components/AccountsOverview.vue";
 import LedgerTable from "./components/LedgerTable.vue";
 import LoginView from "./components/LoginView.vue";
 import MovementForm from "./components/MovementForm.vue";
@@ -142,8 +143,11 @@ async function downloadPDF() {
     />
     <main class="workspace" id="main-content">
       <div class="breadcrumb">
-        <span>Clientes</span><ChevronRight :size="13" /><span
-          >Cuenta corriente</span
+        <button class="overview-link" @click="ledger.showOverview">
+          Todos los clientes
+        </button>
+        <template v-if="current"
+          ><ChevronRight :size="13" /><span>Cuenta corriente</span></template
         ><span v-if="demo" class="demo-explanation desktop-only"
           >Los cambios se guardan solo en esta pestaña.</span
         >
@@ -160,7 +164,15 @@ async function downloadPDF() {
           Retomar envío
         </button>
       </p>
-      <div class="workspace-title">
+      <AccountsOverview
+        v-if="!current"
+        :clients="clients"
+        :loading="loading"
+        @select="ledger.select"
+        @refresh="ledger.refresh()"
+        @create="newClient"
+      />
+      <div v-else class="workspace-title">
         <div>
           <button
             class="mobile-client-select mobile-only"
@@ -202,7 +214,7 @@ async function downloadPDF() {
         ><section class="account-overview" aria-label="Resumen de la cuenta">
           <div class="balance-summary" :class="{ credit: current.saldo < 0 }">
             <span class="section-label">{{ balanceLabel(current.saldo) }}</span
-            ><strong>{{ money(Math.abs(current.saldo)) }}</strong
+            ><strong>{{ money(current.saldo) }}</strong
             ><span class="balance-note"
               ><span class="status-dot"></span
               >{{
@@ -331,14 +343,6 @@ async function downloadPDF() {
           fechas no cambian el orden del libro.
         </p></template
       >
-      <section v-else class="empty-state no-client">
-        <BookOpen :size="38" />
-        <h2>Empecemos por un cliente</h2>
-        <p>Creá una cuenta para registrar entregas y pagos.</p>
-        <button class="button primary" @click="newClient">
-          <Plus :size="17" /> Nuevo cliente
-        </button>
-      </section>
       <footer class="workspace-footer">
         <span
           >Business Ledger <span class="footer-dot">·</span> Tu trabajo, en

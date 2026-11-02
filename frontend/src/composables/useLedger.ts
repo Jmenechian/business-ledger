@@ -62,6 +62,8 @@ export function useLedger(api: LedgerAPI) {
       authenticated.value = false;
       clients.value = [];
       rows.value = [];
+      clientID.value = null;
+      selectedID.value = null;
       error.value = hadSession
         ? "Tu sesión venció. Ingresá de nuevo para continuar."
         : quietUnauthorized
@@ -81,7 +83,7 @@ export function useLedger(api: LedgerAPI) {
       ]);
       const id = accounts.some((account) => account.id === preferred)
         ? preferred
-        : (accounts[0]?.id ?? null);
+        : null;
       const history = id === null ? [] : await api.movements(id);
       if (version !== generation) return;
       clients.value = accounts;
@@ -103,13 +105,22 @@ export function useLedger(api: LedgerAPI) {
     clientID.value = id;
     await refresh(id);
   }
+  function showOverview() {
+    ++generation;
+    loading.value = false;
+    clientID.value = null;
+    selectedID.value = null;
+    rows.value = [];
+    sidebar.value = false;
+    void refresh(null);
+  }
   async function login(password: string) {
     busy.value = true;
     error.value = "";
     try {
       await api.login(password);
       authenticated.value = true;
-      await refresh();
+      await refresh(null);
     } catch (value) {
       handleError(value);
     } finally {
@@ -319,6 +330,7 @@ export function useLedger(api: LedgerAPI) {
     selected,
     refresh,
     select,
+    showOverview,
     login,
     logout,
     openEditor,

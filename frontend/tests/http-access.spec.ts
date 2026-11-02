@@ -26,8 +26,12 @@ test("uses the explicit local HTTP mode for login, entry, direct PDF and logout"
     .fill("Contraseña sintética para navegador 42");
   await page.getByRole("button", { name: "Ingresar", exact: true }).click();
   await expect(
-    page.getByRole("button", { name: "Nueva entrega", exact: true }),
+    page.getByRole("heading", { name: "Todos los clientes", exact: true }),
   ).toBeVisible();
+  await page
+    .locator(".accounts-list")
+    .getByRole("button", { name: /Cuenta sintética API/ })
+    .click();
   const cookie = (await context.cookies()).find(
     (item) => item.name === "ledger-http",
   );

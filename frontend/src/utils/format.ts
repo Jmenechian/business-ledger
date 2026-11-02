@@ -75,11 +75,7 @@ export function dateLabel(value: string | null): string {
   return `${day}-${months[Number(month) - 1]}-${year}`;
 }
 export function balanceLabel(balance: number): string {
-  return balance > 0
-    ? "Saldo pendiente"
-    : balance < 0
-      ? "A favor del cliente"
-      : "Cuenta al día";
+  return balance > 0 ? "Nos debe" : balance < 0 ? "A su favor" : "Al día";
 }
 export function unitPrice(row: {
   precio_unitario: number | null;

@@ -2,6 +2,7 @@
 
 import argparse
 import ipaddress
+import os
 import ssl
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -57,6 +58,9 @@ def main():
         origin = "http://127.0.0.1:4177" if use_http else "https://127.0.0.1:4176"
         app = create_app(
             directory / "synthetic.db",
+            frontend_directory=Path(os.environ["LEDGER_TEST_FRONTEND"])
+            if os.environ.get("LEDGER_TEST_FRONTEND")
+            else None,
             origin=origin,
             credential=create_credential("Contraseña sintética para navegador 42"),
             **({"allow_http": True} if use_http else {}),

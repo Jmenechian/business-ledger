@@ -80,8 +80,9 @@ small {
   text-align: right !important;
   white-space: nowrap;
 }
-.credit-text {
-  color: var(--green) !important;
+.credit-text,
+.balance-cell.credit-text {
+  color: #b42318 !important;
 }
 .mobile-only {
   display: none !important;
@@ -503,7 +504,7 @@ h1 {
   color: #2c4433;
 }
 .balance-summary.credit strong {
-  color: #267350;
+  color: #b42318;
 }
 .balance-note {
   display: flex;
@@ -1488,5 +1489,80 @@ h1 {
 @media (max-width: 800px) {
   .entry-actions .button {
     font-size: 12px;
+  }
+}
+
+.overview-link {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--green);
+  text-decoration: underline;
+  font-size: inherit;
+}
+.accounts-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.accounts-tools .search-box {
+  flex: 1;
+  margin: 0;
+  min-width: 180px;
+}
+.accounts-list {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 26px;
+}
+.account-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  text-align: left;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: white;
+  margin-top: 10px;
+}
+.account-item:hover {
+  background: var(--mint);
+}
+.account-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.account-balance {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  text-align: right;
+}
+.account-balance > span {
+  font-size: 13px;
+  color: #59665f;
+}
+.account-balance strong {
+  font-size: 23px;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 600px) {
+  .account-item {
+    padding: 15px 12px;
+    gap: 9px;
+    flex-wrap: wrap;
+  }
+  .account-name {
+    flex-basis: calc(100% - 30px);
+  }
+  .account-balance {
+    order: 1;
+    text-align: left;
+    width: 100%;
   }
 }

@@ -220,7 +220,10 @@ const nativeCount = computed(
           </span>
           <span class="movement-card-bottom">
             <span
-              >Saldo <b>{{ money(row.saldo) }}</b></span
+              >Saldo
+              <b :class="{ 'credit-text': row.saldo < 0 }">{{
+                money(row.saldo)
+              }}</b></span
             >
           </span>
         </button>
