@@ -1,12 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from "vue";
-import {
-  ArrowDownLeft,
-  ArrowUpRight,
-  List,
-  Table2,
-  LockKeyhole,
-} from "@lucide/vue";
+import { List, Table2, LockKeyhole } from "@lucide/vue";
 import type { Movement } from "../types";
 import { dateLabel, money, unitPrice } from "../utils/format";
 
@@ -197,33 +191,38 @@ const nativeCount = computed(
           :aria-pressed="selected === row.id"
           @click="$emit('select', row.id)"
         >
-          <span class="movement-card-top"
-            ><span class="movement-symbol" :class="{ payment: row.haber > 0 }"
-              ><ArrowDownLeft v-if="row.haber > 0" :size="19" /><ArrowUpRight
-                v-else
-                :size="19" /></span
-            ><span class="movement-card-description"
-              ><strong>{{ row.detalle }}</strong
-              ><small
-                >#{{ index + 1 }} · {{ dateLabel(row.fecha) }}</small
-              ></span
-            ><span
+          <span class="movement-card-top">
+            <span class="movement-card-description">
+              <span class="movement-card-title">
+                <span v-if="row.cant !== null" class="movement-card-quantity">{{
+                  row.cant
+                }}</span>
+                <strong>{{ row.detalle }}</strong>
+              </span>
+              <small>
+                <template v-if="row.cant !== null">
+                  {{ unitPrice(row) === null ? "—" : money(unitPrice(row)!) }} /
+                  unidad ·
+                </template>
+                {{ dateLabel(row.fecha) }}
+              </small>
+            </span>
+            <span
               class="movement-card-amount"
               :class="{ 'payment-amount': row.haber > 0 }"
-              >{{ row.haber ? "−" : "+" }}
-              {{ money(row.haber || row.debe) }}</span
-            ></span
-          ><span class="movement-card-bottom"
-            ><span
-              >{{
-                row.cant !== null
-                  ? `${row.cant} × ${money(unitPrice(row) ?? 0)}`
-                  : "Pago registrado"
-              }}<span v-if="row.origin === 'imported'"> · Histórico</span></span
-            ><span
+            >
+              <small>{{ row.haber > 0 ? "Pago" : "Total" }}</small>
+              <strong
+                >{{ row.haber > 0 ? "− " : ""
+                }}{{ money(row.haber || row.debe) }}</strong
+              >
+            </span>
+          </span>
+          <span class="movement-card-bottom">
+            <span
               >Saldo <b>{{ money(row.saldo) }}</b></span
-            ></span
-          >
+            >
+          </span>
         </button>
       </div>
     </template>
