@@ -81,3 +81,29 @@ def test_future_version_rejected_without_changes(database):
         database.initialize()
     with database.connect() as connection:
         assert connection.execute("PRAGMA user_version").fetchone()[0] == 999
+
+
+def test_v3_archive_migration_preserves_existing_records(tmp_path):
+    path = tmp_path / "synthetic-v3.db"
+    with sqlite3.connect(path) as connection:
+        for migration in sorted(storage.MIGRATIONS.glob("*.sql"))[:3]:
+            connection.executescript(migration.read_text(encoding="utf-8"))
+        connection.execute("INSERT INTO clients(name) VALUES ('Synthetic account')")
+        connection.execute(
+            "INSERT INTO movements(client_id,origin,kind,description,debit,credit,balance) "
+            "VALUES (1,'imported','historical','Synthetic discrepancy',17,0,9)"
+        )
+        before = connection.execute("SELECT * FROM movements").fetchall()
+        account = connection.execute("SELECT id,name,created_at FROM clients").fetchall()
+    database = Database(path)
+    database.initialize()
+    database.initialize()
+    with database.connect() as connection:
+        assert [tuple(row) for row in connection.execute("SELECT * FROM movements")] == before
+        assert [
+            tuple(row) for row in connection.execute("SELECT id,name,created_at FROM clients")
+        ] == account
+        assert connection.execute("SELECT archived FROM clients").fetchone()[0] == 0
+        assert connection.execute("PRAGMA user_version").fetchone()[0] == 4
+        with pytest.raises(sqlite3.IntegrityError):
+            connection.execute("DELETE FROM movements WHERE id=1")

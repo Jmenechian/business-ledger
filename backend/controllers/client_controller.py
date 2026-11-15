@@ -16,3 +16,8 @@ def get_clients(database: Database) -> list[Client]:
 def get_client(database: Database, client_id: int) -> Client:
     with database.connect() as connection:
         return clients.get(connection, client_id)
+
+
+def archive_client(database: Database, client_id: int, archived: bool) -> Client:
+    with database.transaction() as connection:
+        return clients.set_archived(connection, client_id, archived)

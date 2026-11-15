@@ -236,3 +236,7 @@ python -m backend.server --db data/ledger.db --bind 192.168.50.10 --port 8443 --
 ```
 
 HTTP mode rejects public/wildcard bind addresses, public origins and TLS file arguments. HTTPS continues to require its certificate and key. Both modes enforce the configured Host/Origin, password, session expiry and SameSite/HttpOnly cookies. HTTP uses a distinct `ledger-http` cookie without Secure; HTTPS retains `__Host-ledger` with Secure. Restarting revokes all authentication sessions.
+
+### Client archive
+
+`PUT /api/clients/{id}/archive` accepts `{"archived": true}` or `{"archived": false}` under the existing authenticated, same-origin boundary. Setting the same state again is safe. Schema v4 adds an archive flag with existing clients active by default; movement history, balances and imported protections are unchanged. Client lists include the flag so the interface can separate active accounts from the reversible archive. Archived accounts remain available for history and PDF queries.
