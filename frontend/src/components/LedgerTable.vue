@@ -115,7 +115,7 @@ const nativeCount = computed(
               <th
                 scope="col"
                 class="desktop-only"
-                title="Fecha y hora original de alta · Buenos Aires"
+                title="Fecha original de alta · Buenos Aires"
               >
                 Registrado
               </th>
@@ -169,7 +169,7 @@ const nativeCount = computed(
               <td class="reference-cell">{{ row.n_remito || "—" }}</td>
               <td class="date-cell">{{ dateLabel(row.fecha) }}</td>
               <td class="date-cell desktop-only">
-                {{ timestampLabel(row.added_date) }}
+                {{ timestampLabel(row.added_date, false) }}
               </td>
               <td class="numeric mono">
                 {{ row.debe ? money(row.debe) : "—" }}

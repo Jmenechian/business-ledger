@@ -55,7 +55,10 @@ export function sumAmounts(values: number[]): string {
   return sign + text.slice(0, -scale) + (fraction ? "." + fraction : "");
 }
 
-export function timestampLabel(value: string | null): string {
+export function timestampLabel(
+  value: string | null,
+  includeTime = true,
+): string {
   if (!value || !Number.isFinite(new Date(value).getTime())) return "—";
   const parts = new Intl.DateTimeFormat("es-AR", {
     timeZone: "America/Buenos_Aires",
@@ -68,7 +71,8 @@ export function timestampLabel(value: string | null): string {
   }).formatToParts(new Date(value));
   const part = (type: string) =>
     parts.find((item) => item.type === type)?.value ?? "";
-  return `${dateLabel(`${part("year")}-${part("month")}-${part("day")}`)} · ${part("hour")}:${part("minute")}`;
+  const date = dateLabel(`${part("year")}-${part("month")}-${part("day")}`);
+  return includeTime ? `${date} · ${part("hour")}:${part("minute")}` : date;
 }
 export function dateLabel(value: string | null): string {
   if (!value) return "—";
