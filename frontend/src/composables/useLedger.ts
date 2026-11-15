@@ -4,6 +4,7 @@ import type {
   LedgerAPI,
   Movement,
   MovementInput,
+  MovementDraft,
   MovementKind,
   WorkSession,
 } from "../types";
@@ -15,6 +16,7 @@ interface Editor {
   kind: MovementKind;
   row?: Movement;
   input?: MovementInput;
+  fields?: MovementDraft;
   key: string;
   uncertain: boolean;
   session?: number;
@@ -36,6 +38,7 @@ export function useLedger(api: LedgerAPI) {
     editorOpen = ref(false),
     clientForm = ref(false),
     deleting = ref<Movement | null>(null);
+  const drafts = new Map<string, MovementDraft>();
   let generation = 0;
   const workSession = ref<WorkSession | null>(null),
     workHistory = ref<WorkSession[]>([]);
@@ -131,6 +134,7 @@ export function useLedger(api: LedgerAPI) {
     busy.value = true;
     try {
       await api.logout();
+      drafts.clear();
       ++generation;
       authenticated.value = false;
       clients.value = [];
@@ -157,11 +161,17 @@ export function useLedger(api: LedgerAPI) {
       client: { ...current.value },
       kind,
       row,
+      fields: row ? undefined : drafts.get(`${current.value.id}:${kind}`),
       key: newRequestKey(),
       uncertain: false,
       session: workSession.value?.id,
     };
     editorOpen.value = true;
+  }
+  function rememberDraft(fields: MovementDraft) {
+    const draft = editor.value;
+    if (!draft || draft.row || draft.uncertain) return;
+    drafts.set(`${draft.client.id}:${draft.kind}`, { ...fields });
   }
   function closeEditor() {
     editorOpen.value = false;
@@ -190,6 +200,8 @@ export function useLedger(api: LedgerAPI) {
           draft.key,
           draft.session,
         );
+      drafts.delete(`${draft.client.id}:delivery`);
+      drafts.delete(`${draft.client.id}:payment`);
       editor.value = null;
       editorOpen.value = false;
       toast.value = draft.row
@@ -221,6 +233,22 @@ export function useLedger(api: LedgerAPI) {
         error.value =
           "La transferencia cambió. Revisá la cuenta actualizada antes de volver a guardar.";
       }
+    } finally {
+      busy.value = false;
+    }
+  }
+  async function archiveClient() {
+    if (!current.value || busy.value || editor.value?.uncertain) return;
+    const account = current.value;
+    busy.value = true;
+    try {
+      await api.archiveClient(account.id, !account.archived);
+      toast.value = account.archived
+        ? "Cliente restaurado."
+        : "Cliente archivado. Podés encontrarlo en Archivo.";
+      await refresh(account.id);
+    } catch (value) {
+      handleError(value);
     } finally {
       busy.value = false;
     }
@@ -335,6 +363,8 @@ export function useLedger(api: LedgerAPI) {
     logout,
     openEditor,
     closeEditor,
+    rememberDraft,
+    archiveClient,
     save,
     createClient,
     remove,

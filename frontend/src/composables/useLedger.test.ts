@@ -101,3 +101,57 @@ describe("ledger coordination and safe retries", () => {
     expect(ledger.error.value).toBe("contraseña incorrecta");
   });
 });
+
+it("keeps raw drafts per customer and clears both kinds only after a confirmed save", async () => {
+  const api = demoAPI();
+  const ledger = useLedger(api);
+  await ledger.refresh(1);
+  const fields = {
+    detalle: "Sin terminar",
+    cant: "002",
+    precio: "",
+    haber: "",
+    n_remito: "R",
+    fecha: "",
+  };
+  ledger.openEditor("delivery");
+  ledger.rememberDraft(fields);
+  ledger.closeEditor();
+  ledger.openEditor("payment");
+  ledger.rememberDraft({ ...fields, detalle: "Pago parcial", haber: "25" });
+  ledger.closeEditor();
+  await ledger.select(2);
+  ledger.openEditor("delivery");
+  expect(ledger.editor.value?.fields).toBeUndefined();
+  ledger.closeEditor();
+  await ledger.select(1);
+  ledger.openEditor("delivery");
+  expect(ledger.editor.value?.fields).toEqual(fields);
+  const original = api.createMovement;
+  api.createMovement = vi
+    .fn()
+    .mockRejectedValueOnce(new ApiError("Validacion", 400));
+  await ledger.save({
+    detalle: "Entrega",
+    cant: 2,
+    precio_unitario: 5,
+    n_remito: "",
+    fecha: "",
+  });
+  ledger.closeEditor();
+  ledger.openEditor("delivery");
+  expect(ledger.editor.value?.fields).toEqual(fields);
+  api.createMovement = original;
+  await ledger.save({
+    detalle: "Entrega",
+    cant: 2,
+    precio_unitario: 5,
+    n_remito: "",
+    fecha: "",
+  });
+  ledger.openEditor("payment");
+  expect(ledger.editor.value?.fields).toBeUndefined();
+  ledger.closeEditor();
+  ledger.openEditor("delivery");
+  expect(ledger.editor.value?.fields).toBeUndefined();
+});

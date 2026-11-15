@@ -3,6 +3,8 @@ import { expect, test } from "@playwright/test";
 test("overview labels, navigation and signed red balances", async ({
   page,
 }, info) => {
+  const creditColor =
+    info.project.name === "desktop" ? "rgb(255, 155, 150)" : "rgb(180, 35, 24)";
   await page.goto("/?demo=1");
   const overview = page.getByRole("region", { name: "Todos los clientes" });
   await expect(overview).toBeVisible();
@@ -11,10 +13,7 @@ test("overview labels, navigation and signed red balances", async ({
   await expect(overview.getByText("Al día", { exact: true })).toBeVisible();
   const credit = overview.getByRole("button", { name: /Textiles del Sur/ });
   await expect(credit).toContainText("$ -5.000");
-  await expect(credit.locator("strong.mono")).toHaveCSS(
-    "color",
-    "rgb(180, 35, 24)",
-  );
+  await expect(credit.locator("strong.mono")).toHaveCSS("color", creditColor);
   await expect(
     overview.getByRole("button", { name: /Cuenta al día/ }),
   ).toContainText("$ 0");
@@ -26,13 +25,13 @@ test("overview labels, navigation and signed red balances", async ({
   await expect(page.locator(".balance-summary strong")).toHaveText("$ -5.000");
   await expect(page.locator(".balance-summary strong")).toHaveCSS(
     "color",
-    "rgb(180, 35, 24)",
+    creditColor,
   );
   await expect(page.locator(".balance-summary")).toContainText("A su favor");
   if (info.project.name === "mobile") {
     const saldo = page.locator(".movement-card-bottom b").last();
     await expect(saldo).toHaveText("$ -5.000");
-    await expect(saldo).toHaveCSS("color", "rgb(180, 35, 24)");
+    await expect(saldo).toHaveCSS("color", creditColor);
     await page.screenshot({
       path: "../tmp/ui/credit-mobile.png",
       fullPage: true,
@@ -44,7 +43,7 @@ test("overview labels, navigation and signed red balances", async ({
   await expect(page.locator(".balance-cell").last()).toHaveText("$ -5.000");
   await expect(page.locator(".balance-cell").last()).toHaveCSS(
     "color",
-    "rgb(180, 35, 24)",
+    creditColor,
   );
   if (info.project.name === "mobile")
     await page.getByRole("button", { name: "Cambiar cliente" }).click();
@@ -53,7 +52,7 @@ test("overview labels, navigation and signed red balances", async ({
       .locator(".client-item")
       .filter({ hasText: "Textiles del Sur" })
       .locator(".credit-text"),
-  ).toHaveCSS("color", "rgb(180, 35, 24)");
+  ).toHaveCSS("color", creditColor);
   if (info.project.name === "mobile")
     await page
       .getByRole("button", { name: "Cerrar clientes", exact: true })
@@ -102,7 +101,9 @@ test("overview remains readable at 320px with long client names", async ({
     .click();
   await page.getByLabel("Buscar en todos los clientes").fill(name);
   await expect(page.locator(".accounts-list .account-item")).toHaveCount(1);
-  await expect(page.locator(".accounts-list")).toContainText("Al día");
+  await expect(
+    page.getByRole("list", { name: "Saldos por cliente" }),
+  ).toContainText("Al día");
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,

@@ -49,3 +49,9 @@ npm run test:e2e
 Playwright checks desktop and emulated mobile against the isolated demo and an ephemeral HTTPS Python fixture. That fixture always generates a temporary database, password hash and certificate, cannot be pointed at an existing ledger, and has no business data. Self-signed certificate acceptance is limited to this fixture; operational clients must validate their configured certificate normally. Test output and screenshots stay local and outside Git.
 
 The tests verify navigation, entries, corrections, protected history, HTML escaping, session summaries, login/logout, and recovery of an active group after reload. Actual phone/laptop hardware and browser compatibility still require device testing.
+
+### Desktop preferences and account organization
+
+Desktop screens default to dark mode, with a light/dark toggle and a local theme preference. Mobile styling and generated PDFs are unchanged. The desktop ledger displays the original creation timestamp in Buenos Aires time after the commercial date; unavailable or invalid timestamps display a dash. The account header focuses on the current balance.
+
+Archive or restore a client from the account header. Archived clients appear in the collapsible Archive section after active clients, retaining history and balances. New delivery and payment drafts remain separately in tab memory for each client when returning to the account. Confirming a save clears both drafts for that client; failed saves retain them. Drafts do not survive page reload or explicit logout, and are not stored in browser persistent storage. Uncertain submissions keep their original payload and retry key.

@@ -12,7 +12,9 @@ import {
   Trash2,
   X,
   LockKeyhole,
-  ArrowUpRight,
+  Archive,
+  Sun,
+  Moon,
   Info,
   Check,
   ChevronRight,
@@ -32,7 +34,7 @@ import { ApiError, httpAPI } from "./api/client";
 import { savePDF, statementPDF, summaryFilename } from "./api/reports";
 import { demoAPI } from "./demo/api";
 import { useLedger } from "./composables/useLedger";
-import { balanceLabel, dateLabel, money, sumAmounts } from "./utils/format";
+import { balanceLabel, dateLabel, money } from "./utils/format";
 
 const demo = new URLSearchParams(window.location.search).get("demo") === "1";
 const encrypted = window.location.protocol === "https:";
@@ -63,10 +65,25 @@ const {
   summary,
   historyOpen,
 } = ledger;
-const totals = computed(() => ({
-  debit: sumAmounts(rows.value.map((row) => row.debe)),
-  credit: sumAmounts(rows.value.map((row) => row.haber)),
-}));
+const dark = ref(true);
+try {
+  dark.value = localStorage.getItem("ledger-desktop-theme") !== "light";
+} catch {
+  /* Preference storage is optional. */
+}
+function applyTheme() {
+  document.documentElement.dataset.desktopTheme = dark.value ? "dark" : "light";
+}
+function toggleTheme() {
+  dark.value = !dark.value;
+  applyTheme();
+  try {
+    localStorage.setItem("ledger-desktop-theme", dark.value ? "dark" : "light");
+  } catch {
+    /* Keep the in-memory preference. */
+  }
+}
+applyTheme();
 const disabled = computed(
   () =>
     loading.value || busy.value || !current.value || !!editor.value?.uncertain,
@@ -115,6 +132,13 @@ async function downloadPDF() {
       ><span class="topbar-divider desktop-only"></span
       ><span class="topbar-section desktop-only">Cuentas corrientes</span>
       <div class="topbar-right">
+        <button
+          class="icon-button desktop-only"
+          :aria-label="dark ? 'Usar modo claro' : 'Usar modo oscuro'"
+          @click="toggleTheme"
+        >
+          <Sun v-if="dark" :size="18" /><Moon v-else :size="18" />
+        </button>
         <span v-if="demo" class="demo-badge"
           >DEMO <span class="desktop-only">· Datos ficticios</span></span
         ><span v-else class="private-badge"
@@ -226,20 +250,15 @@ async function downloadPDF() {
               }}</span
             >
           </div>
-          <div class="summary-metric">
-            <span class="metric-icon"><ArrowUpRight :size="19" /></span
-            ><span
-              >Total debe<strong>{{ money(totals.debit) }}</strong
-              ><small>Entregas del historial</small></span
-            >
-          </div>
-          <div class="summary-metric">
-            <span class="metric-icon payment"><ArrowDownLeft :size="19" /></span
-            ><span
-              >Total haber<strong>{{ money(totals.credit) }}</strong
-              ><small>Pagos del historial</small></span
-            >
-          </div>
+          <button
+            class="button secondary archive-client"
+            :disabled="disabled"
+            @click="ledger.archiveClient"
+          >
+            <Archive :size="16" />{{
+              current.archived ? "Restaurar cliente" : "Archivar cliente"
+            }}
+          </button>
         </section>
         <div class="ledger-toolbar">
           <div class="toolbar-label">
@@ -390,6 +409,8 @@ async function downloadPDF() {
       :kind="editor.kind"
       :row="editor.row"
       :input="editor.input"
+      :draft="editor.uncertain ? undefined : editor.fields"
+      @draft-change="ledger.rememberDraft"
       :busy="busy"
       :error="formError"
       :uncertain="editor.uncertain"

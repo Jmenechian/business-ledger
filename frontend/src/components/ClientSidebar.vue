@@ -13,10 +13,21 @@ const props = defineProps<{
 defineEmits<{ select: [id: number]; create: []; close: [] }>();
 const query = ref("");
 const filtered = computed(() =>
-  props.clients.filter((client) =>
-    client.nombre
-      .toLocaleLowerCase("es")
-      .includes(query.value.toLocaleLowerCase("es")),
+  props.clients.filter(
+    (client) =>
+      !client.archived &&
+      client.nombre
+        .toLocaleLowerCase("es")
+        .includes(query.value.toLocaleLowerCase("es")),
+  ),
+);
+const archived = computed(() =>
+  props.clients.filter(
+    (client) =>
+      client.archived &&
+      client.nombre
+        .toLocaleLowerCase("es")
+        .includes(query.value.toLocaleLowerCase("es")),
   ),
 );
 </script>
@@ -31,7 +42,10 @@ const filtered = computed(() =>
   <aside class="sidebar" :class="{ 'is-open': open }" aria-label="Clientes">
     <div class="sidebar-title">
       <span
-        >Clientes <span class="count">{{ clients.length }}</span></span
+        >Clientes
+        <span class="count">{{
+          clients.filter((client) => !client.archived).length
+        }}</span></span
       ><button
         class="icon-button mobile-only"
         aria-label="Cerrar clientes"
@@ -75,6 +89,28 @@ const filtered = computed(() =>
           }}</span></span
         ><ChevronRight :size="15" class="client-chevron" />
       </button>
+      <details class="archive-list">
+        <summary>
+          Archivo <span class="count">{{ archived.length }}</span>
+        </summary>
+        <p v-if="!archived.length" class="muted sidebar-empty">
+          No hay clientes archivados.
+        </p>
+        <button
+          v-for="client in archived"
+          :key="client.id"
+          class="client-item"
+          :class="{ selected: client.id === selected }"
+          @click="$emit('select', client.id)"
+        >
+          <span class="client-info"
+            ><strong>{{ client.nombre }}</strong
+            ><span :class="{ 'credit-text': client.saldo < 0 }">{{
+              money(client.saldo)
+            }}</span></span
+          >
+        </button>
+      </details>
     </div>
     <button class="add-client" @click="$emit('create')">
       <Plus :size="17" /> Nuevo cliente

@@ -2,7 +2,7 @@
 import { computed, nextTick, ref, watch } from "vue";
 import { List, Table2, LockKeyhole } from "@lucide/vue";
 import type { Movement } from "../types";
-import { dateLabel, money, unitPrice } from "../utils/format";
+import { dateLabel, money, unitPrice, timestampLabel } from "../utils/format";
 
 const props = defineProps<{
   clientId: number | null;
@@ -112,6 +112,13 @@ const nativeCount = computed(
               <th scope="col" class="numeric">P. Unit</th>
               <th scope="col">N° Rem</th>
               <th scope="col">Fecha</th>
+              <th
+                scope="col"
+                class="desktop-only"
+                title="Fecha y hora original de alta · Buenos Aires"
+              >
+                Registrado
+              </th>
               <th scope="col" class="numeric">Debe</th>
               <th scope="col" class="numeric">Haber</th>
               <th scope="col" class="numeric">Saldo</th>
@@ -161,6 +168,9 @@ const nativeCount = computed(
               </td>
               <td class="reference-cell">{{ row.n_remito || "—" }}</td>
               <td class="date-cell">{{ dateLabel(row.fecha) }}</td>
+              <td class="date-cell desktop-only">
+                {{ timestampLabel(row.added_date) }}
+              </td>
               <td class="numeric mono">
                 {{ row.debe ? money(row.debe) : "—" }}
               </td>

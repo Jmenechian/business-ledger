@@ -55,7 +55,8 @@ export function sumAmounts(values: number[]): string {
   return sign + text.slice(0, -scale) + (fraction ? "." + fraction : "");
 }
 
-export function timestampLabel(value: string): string {
+export function timestampLabel(value: string | null): string {
+  if (!value || !Number.isFinite(new Date(value).getTime())) return "—";
   const parts = new Intl.DateTimeFormat("es-AR", {
     timeZone: "America/Buenos_Aires",
     year: "numeric",

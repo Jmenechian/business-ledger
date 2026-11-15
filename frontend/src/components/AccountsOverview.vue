@@ -8,10 +8,21 @@ const props = defineProps<{ clients: Client[]; loading: boolean }>();
 defineEmits<{ select: [id: number]; refresh: []; create: [] }>();
 const query = ref("");
 const filtered = computed(() =>
-  props.clients.filter((client) =>
-    client.nombre
-      .toLocaleLowerCase("es")
-      .includes(query.value.toLocaleLowerCase("es")),
+  props.clients.filter(
+    (client) =>
+      !client.archived &&
+      client.nombre
+        .toLocaleLowerCase("es")
+        .includes(query.value.toLocaleLowerCase("es")),
+  ),
+);
+const archived = computed(() =>
+  props.clients.filter(
+    (client) =>
+      client.archived &&
+      client.nombre
+        .toLocaleLowerCase("es")
+        .includes(query.value.toLocaleLowerCase("es")),
   ),
 );
 </script>
@@ -74,5 +85,32 @@ const filtered = computed(() =>
         </button>
       </li>
     </ul>
+    <details class="archive-list">
+      <summary>
+        Archivo <span class="count">{{ archived.length }}</span>
+      </summary>
+      <p v-if="!archived.length" class="muted sidebar-empty">
+        No hay clientes archivados.
+      </p>
+      <ul class="accounts-list" aria-label="Clientes archivados">
+        <li v-for="client in archived" :key="client.id">
+          <button
+            class="account-item"
+            :disabled="loading"
+            @click="$emit('select', client.id)"
+          >
+            <strong class="account-name">{{ client.nombre }}</strong>
+            <span class="account-balance"
+              ><span>{{ balanceLabel(client.saldo) }}</span
+              ><strong
+                class="mono"
+                :class="{ 'credit-text': client.saldo < 0 }"
+                >{{ money(client.saldo) }}</strong
+              ></span
+            ><ChevronRight :size="18" />
+          </button>
+        </li>
+      </ul>
+    </details>
   </section>
 </template>

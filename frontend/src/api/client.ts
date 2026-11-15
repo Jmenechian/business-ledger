@@ -62,6 +62,8 @@ export function httpAPI(): LedgerAPI {
         `/clients/${id}/price-suggestions?q=${encodeURIComponent(query)}`,
       ),
     clients: () => request("/clients"),
+    archiveClient: (id, archived) =>
+      request(`/clients/${id}/archive`, "PUT", { archived }),
     movements: (id) => request(`/clients/${id}/movements`),
     login: async (password) => {
       await request("/auth/login", "POST", { password });

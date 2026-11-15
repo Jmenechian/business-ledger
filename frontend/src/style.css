@@ -1566,3 +1566,34 @@ h1 {
     width: 100%;
   }
 }
+
+.account-overview {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  align-items: center;
+}
+.balance-summary {
+  border: 0;
+}
+.archive-client {
+  margin: 16px;
+  flex-shrink: 0;
+}
+.archive-list {
+  margin: 18px 0;
+  border-top: 1px solid var(--border);
+  padding-top: 16px;
+}
+.archive-list summary {
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--muted);
+  padding: 8px;
+}
+@media (max-width: 800px) {
+  .account-overview {
+    flex-wrap: wrap;
+    gap: 0;
+  }
+}
