@@ -209,5 +209,6 @@ export function demoAPI(): LedgerAPI {
     workSessions: async () => groups.history(),
     startWorkSession: async (key) => groups.start(key),
     finishWorkSession: async (id) => groups.finish(id),
+    backupStatus: async () => ({ activo: false, ultimo: null, error: null }),
   };
 }

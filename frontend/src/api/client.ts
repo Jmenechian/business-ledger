@@ -99,5 +99,6 @@ export function httpAPI(): LedgerAPI {
     startWorkSession: (key) =>
       request("/work-sessions", "POST", undefined, { "Idempotency-Key": key }),
     finishWorkSession: (id) => request(`/work-sessions/${id}/finish`, "POST"),
+    backupStatus: () => request("/backups/status"),
   };
 }

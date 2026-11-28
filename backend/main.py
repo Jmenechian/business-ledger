@@ -11,6 +11,7 @@ from starlette.exceptions import HTTPException
 from backend.database.connection import Database
 from backend.router.frontend import register_frontend
 from backend.router.router import router
+from backend.services.backups import BackupService
 from backend.services.errors import LedgerError
 from backend.services.https_boundary import HTTPSBoundary
 from backend.services.passwords import Credential
@@ -26,14 +27,21 @@ def create_app(
     credential: Credential,
     frontend_directory: Path | None = None,
     allow_http: bool = False,
+    backup_directory: Path | None = None,
 ) -> FastAPI:
     origin_host(origin, allow_http=allow_http)
     database = Database(database_path)
+    backups = BackupService(database.path, backup_directory) if backup_directory else None
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         database.initialize()
+        if backups:
+            backups.create_safely()
         yield
+        if backups:
+            # Catches movements recorded outside a transfer before a clean stop.
+            backups.create_safely()
 
     app = FastAPI(
         title="Business Ledger",
@@ -44,6 +52,7 @@ def create_app(
         redirect_slashes=False,
     )
     app.state.database = database
+    app.state.backups = backups
     app.state.auth = AuthService(credential)
     app.state.secure_cookies = origin.startswith("https:")
     app.state.cookie_name = "__Host-ledger" if app.state.secure_cookies else "ledger-http"

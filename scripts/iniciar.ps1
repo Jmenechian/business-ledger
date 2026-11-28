@@ -83,7 +83,7 @@ try {
     }
     try {
         Write-Host "Business Ledger: $origin. Ctrl+C para detener."
-        $serverArguments = @('-m', 'backend.server', '--db', $database, '--bind', $bindAddress, '--port', '8443', '--origin', $origin, '--password-file', $passwordFile)
+        $serverArguments = @('-m', 'backend.server', '--db', $database, '--bind', $bindAddress, '--port', '8443', '--origin', $origin, '--password-file', $passwordFile, '--backup-dir', (Join-Path $runtime 'backups'))
         if ($Lan) { $serverArguments += '--allow-http' }
         else { $serverArguments += @('--tls-cert', (Join-Path $runtime 'localhost.pem'), '--tls-key', (Join-Path $runtime 'localhost.key')) }
         & $python @serverArguments

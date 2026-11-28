@@ -20,6 +20,7 @@ def main() -> None:
     parser.add_argument("--tls-key", type=Path)
     parser.add_argument("--allow-http", action="store_true", help="Permitir HTTP en la red privada")
     parser.add_argument("--password-file", type=Path, default=Path("private/password.json"))
+    parser.add_argument("--backup-dir", type=Path, help="Carpeta local de backups automáticos")
     arguments = parser.parse_args()
     try:
         transport = Transport(
@@ -40,6 +41,7 @@ def main() -> None:
             origin=arguments.origin,
             credential=credential,
             allow_http=arguments.allow_http,
+            backup_directory=arguments.backup_dir,
         ),
         host=arguments.bind,
         port=arguments.port,

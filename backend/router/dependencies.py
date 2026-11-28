@@ -3,6 +3,7 @@ from typing import Annotated
 from fastapi import Depends, Header, Path, Request
 
 from backend.database.connection import Database
+from backend.services.backups import BackupService
 from backend.services.errors import LedgerError
 
 
@@ -11,6 +12,13 @@ def get_database(request: Request) -> Database:
 
 
 DatabaseDependency = Annotated[Database, Depends(get_database)]
+
+
+def get_backups(request: Request) -> BackupService | None:
+    return request.app.state.backups
+
+
+BackupsDependency = Annotated[BackupService | None, Depends(get_backups)]
 ClientID = Annotated[int, Path(gt=0)]
 MovementID = Annotated[int, Path(gt=0)]
 

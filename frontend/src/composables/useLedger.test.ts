@@ -4,6 +4,25 @@ import { demoAPI } from "../demo/api";
 import { ApiError } from "../api/client";
 
 describe("ledger coordination and safe retries", () => {
+  it("warns after finishing a transfer only when its backup failed", async () => {
+    const api = demoAPI();
+    const ledger = useLedger(api);
+    await ledger.refresh(1);
+    await ledger.startWorkSession();
+    await ledger.finishWorkSession();
+    expect(ledger.summary.value?.ended_at).toBeTruthy();
+    expect(ledger.error.value).toBe("");
+    api.backupStatus = async () => ({
+      activo: true,
+      ultimo: null,
+      error: "no se pudo crear el backup local",
+    });
+    await ledger.startWorkSession();
+    await ledger.finishWorkSession();
+    expect(ledger.error.value).toBe(
+      "Transferencia guardada, pero falló el backup: no se pudo crear el backup local.",
+    );
+  });
   it("opens the overview without fetching history and keeps navigation explicit", async () => {
     const api = demoAPI();
     api.movements = vi.fn(api.movements);

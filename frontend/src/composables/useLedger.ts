@@ -320,6 +320,10 @@ export function useLedger(api: LedgerAPI) {
     try {
       summary.value = await api.finishWorkSession(workSession.value.id);
       await refresh();
+      // The transfer is already saved; only warn if its local backup failed.
+      const backup = await api.backupStatus().catch(() => null);
+      if (backup?.error)
+        error.value = `Transferencia guardada, pero falló el backup: ${backup.error}.`;
     } catch (value) {
       handleError(value);
     } finally {

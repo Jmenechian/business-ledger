@@ -244,3 +244,31 @@ HTTP mode rejects public/wildcard bind addresses, public origins and TLS file ar
 ### Client archive
 
 `PUT /api/clients/{id}/archive` accepts `{"archived": true}` or `{"archived": false}` under the existing authenticated, same-origin boundary. Setting the same state again is safe. Schema v4 adds an archive flag with existing clients active by default; movement history, balances and imported protections are unchanged. Client lists include the flag so the interface can separate active accounts from the reversible archive. Archived accounts remain available for history and PDF queries.
+
+## Local backups
+
+With `--backup-dir`, the server copies the ledger with SQLite's online backup
+API when it starts, after each finished work transfer and on a clean stop. Each
+copy is a single self-contained file that must pass `integrity_check`,
+`foreign_key_check` and an application check before it is kept, with a SHA-256
+file beside it. A copy identical to the latest one is discarded. A failed backup
+never undoes a committed change; the interface warns after finishing a transfer
+and `GET /api/backups/status` reports the latest copy and error.
+
+Retention keeps at most four copies: the latest one and the newest copy made
+before the start of the current week, month and year (America/Buenos_Aires).
+Every retained copy was the latest one when its boundary passed, so a slot is
+never lost by pruning intermediate copies.
+
+The launchers store copies in `private/local-test/backups`. Restore with the
+server stopped:
+
+```sh
+python -m backend.backup listar --db private/local-test/ledger.db --dir private/local-test/backups
+python -m backend.backup restaurar --db private/local-test/ledger.db --dir private/local-test/backups --archivo <name>
+```
+
+Restore verifies the checksum and integrity first and keeps the replaced ledger
+as `antes-de-restaurar-*.db`, outside retention. `restaurar-backup.bat` runs the
+same steps interactively. These copies live on the same disk as the ledger; an
+off-machine destination is planned with the snapshot work.

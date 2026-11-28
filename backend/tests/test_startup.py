@@ -107,6 +107,7 @@ def test_explicit_http_cli_uses_plaintext_server_without_opening_ledger(tmp_path
         "origin": "http://192.168.50.10:8443",
         "credential": credential,
         "allow_http": True,
+        "backup_directory": None,
     }
     configuration = captured["configuration"]
     assert configuration.app is application

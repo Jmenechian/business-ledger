@@ -70,6 +70,13 @@ export interface LedgerAPI {
   workSessions(): Promise<WorkSession[]>;
   startWorkSession(key: string): Promise<WorkSession>;
   finishWorkSession(id: number): Promise<WorkSession>;
+  backupStatus(): Promise<BackupStatus>;
+}
+
+export interface BackupStatus {
+  activo: boolean;
+  ultimo: string | null;
+  error: string | null;
 }
 
 export interface PriceReference {

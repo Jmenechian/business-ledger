@@ -2,7 +2,7 @@ from fastapi import APIRouter, Response
 
 from backend.controllers import work_session_controller as controller
 from backend.models.work_session import WorkSession
-from backend.router.dependencies import DatabaseDependency
+from backend.router.dependencies import BackupsDependency, DatabaseDependency
 from backend.router.movements import RetryKey
 
 router = APIRouter(prefix="/work-sessions", tags=["Transferencias de trabajo"])
@@ -33,5 +33,9 @@ def detail(session_id: int, database: DatabaseDependency):
 
 
 @router.post("/{session_id}/finish", response_model=WorkSession)
-def finish(session_id: int, database: DatabaseDependency):
-    return controller.finish(database, session_id)
+def finish(session_id: int, database: DatabaseDependency, backups: BackupsDependency):
+    result = controller.finish(database, session_id)
+    if backups:
+        # Runs after the commit; a failure is reported by /api/backups/status.
+        backups.create_safely()
+    return result

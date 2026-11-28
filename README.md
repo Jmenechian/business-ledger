@@ -18,6 +18,9 @@ For an explicitly selected private LAN, `iniciar-lan.bat` starts HTTP access for
 PC/mobile browsers without certificate installation. It reuses the same local
 ledger and password. See [LAN setup](backend/README.md#windows-lan-http-mode).
 
+Both launchers keep verified local backups of the ledger and
+`restaurar-backup.bat` restores one. See [Local backups](backend/README.md#local-backups).
+
 ```sh
 python -m venv .venv
 ```
