@@ -106,10 +106,14 @@ Validate certificate trust and login from each target device before deployment. 
 
 ## Windows local launcher
 
-Run `iniciar.bat` from the repository root. It installs Python runtime and locked
-frontend dependencies, builds the frontend, and runs a single HTTPS backend that
-serves the compiled interface. Python 3.11+ and Node.js 22.12+ must be on PATH.
-The console stays open; Ctrl+C stops the server.
+Run `actualizar.bat` from the repository root to install the Python runtime and
+locked frontend dependencies and build the frontend. Run it again after
+downloading a new version; it refuses to run while the server is listening.
+`iniciar.bat` never installs or downloads anything: it prepares the application
+only when it is missing, warns when `requirements.txt` or `package-lock.json`
+changed since the last update, and runs a single HTTPS backend that serves the
+compiled interface. Python 3.11+ and Node.js 22.12+ must be on PATH. The console
+stays open; Ctrl+C stops the server.
 
 On Windows the server uses a Selector event loop for socket-based HTTP/TLS,
 avoiding Proactor shutdown callback failures after a peer resets a connection.
