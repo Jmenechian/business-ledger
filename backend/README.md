@@ -8,6 +8,7 @@ Python 3.11+, FastAPI, Pydantic and SQLite 3.37+. Run commands from the reposito
 backend/
   main.py                  Application factory, lifespan and error handling
   server.py                HTTP/HTTPS server entry point
+  drive.py                 Google Drive authorization, publish and download CLI
   router/                  Small routers and HTTP dependencies
   controllers/             Use cases and transaction boundaries
   models/                  Typed request/response models
@@ -270,5 +271,60 @@ python -m backend.backup restaurar --db private/local-test/ledger.db --dir priva
 
 Restore verifies the checksum and integrity first and keeps the replaced ledger
 as `antes-de-restaurar-*.db`, outside retention. `restaurar-backup.bat` runs the
-same steps interactively. These copies live on the same disk as the ledger; an
-off-machine destination is planned with the snapshot work.
+same steps interactively. These copies live on the same disk as the ledger; the
+latest one can also be published off-machine to Google Drive.
+
+## Google Drive publication
+
+The PC publishes its latest verified backup to the owner's Google Drive as a
+single private file, `business-ledger-snapshot.db`; a read-only viewer
+downloads it. Only the standard library is used and the only OAuth scope is
+`drive.file`, so the app sees nothing but the files it created. There are no
+public links.
+
+One-time Google Cloud console setup (free tier):
+
+1. Create a project at console.cloud.google.com.
+2. APIs & Services → Library → enable **Google Drive API**.
+3. OAuth consent screen: user type **External**, fill the app name and contact
+   email, add the scope `https://www.googleapis.com/auth/drive.file` only, then
+   **Publish app** to *In production* (testing-mode tokens expire after 7 days).
+   An unverified-app warning during authorization is expected for personal use.
+4. Credentials → Create credentials → OAuth client ID → **Desktop app**.
+5. Copy the client ID and secret into a private config file outside Git, for
+   example `private/local-test/drive.json`:
+
+   ```json
+   {"client_id": "<id>.apps.googleusercontent.com", "client_secret": "<secret>"}
+   ```
+
+6. Authorize once on each machine (PC and viewer), each with its own copy of the
+   file. A browser opens on a `127.0.0.1` loopback redirect with PKCE; the
+   refresh token is stored in the same file:
+
+   ```sh
+   python -m backend.drive autorizar --config private/local-test/drive.json
+   ```
+
+With `--drive-config`, the server marks a publication pending and uploads the
+latest backup in a background thread after finishing a transfer and on a clean
+stop; at start it retries a pending or failed publication. Finishing never waits
+for the network and a Drive failure never affects ledger writes. State lives in
+`<backup-dir>/publicacion.json` and `GET /api/backups/status` reports it under
+`publicacion` (`estado`: `pendiente`, `publicado` or `error`, `sha256`,
+`intento`, `error`). The first upload creates the file; later ones update the
+same file id, recreating it only if it was deleted. An unchanged backup is not
+uploaded again. `iniciar.bat` passes the flag when `private/local-test/drive.json`
+exists. Manual commands:
+
+```sh
+python -m backend.drive publicar --config private/local-test/drive.json --db private/local-test/ledger.db --dir private/local-test/backups
+python -m backend.drive descargar --config <viewer>/drive.json --dest <viewer-dir>
+```
+
+`descargar` locates the file by its stored id or by name and app properties,
+checks its SHA-256, integrity, application id and schema version, and only then
+atomically replaces `<dest>/snapshot.db` and writes `<dest>/snapshot.json`
+(`published_at`, `sha256`, `schema_version`, `downloaded_at`). On any failure the
+previous snapshot is kept and the command exits with status 1. An expired or
+revoked authorization asks to run `autorizar` again.

@@ -176,6 +176,7 @@ def test_status_requires_login_and_reports_disabled(client, anonymous_client):
         "activo": False,
         "ultimo": None,
         "error": None,
+        "publicacion": None,
     }
     client.post("/api/auth/logout")
     assert anonymous_client.get("/api/backups/status").status_code == 401

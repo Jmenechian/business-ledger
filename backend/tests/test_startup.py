@@ -108,6 +108,7 @@ def test_explicit_http_cli_uses_plaintext_server_without_opening_ledger(tmp_path
         "credential": credential,
         "allow_http": True,
         "backup_directory": None,
+        "drive_config": None,
     }
     configuration = captured["configuration"]
     assert configuration.app is application

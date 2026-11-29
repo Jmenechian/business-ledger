@@ -4,6 +4,7 @@ from fastapi import Depends, Header, Path, Request
 
 from backend.database.connection import Database
 from backend.services.backups import BackupService
+from backend.services.drive import DrivePublisher
 from backend.services.errors import LedgerError
 
 
@@ -19,6 +20,13 @@ def get_backups(request: Request) -> BackupService | None:
 
 
 BackupsDependency = Annotated[BackupService | None, Depends(get_backups)]
+
+
+def get_publisher(request: Request) -> DrivePublisher | None:
+    return request.app.state.publisher
+
+
+PublisherDependency = Annotated[DrivePublisher | None, Depends(get_publisher)]
 ClientID = Annotated[int, Path(gt=0)]
 MovementID = Annotated[int, Path(gt=0)]
 
