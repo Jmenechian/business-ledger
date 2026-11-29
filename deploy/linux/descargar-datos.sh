@@ -10,7 +10,6 @@ DATOS="${BL_DATOS:-$HOME/.local/share/business-ledger}"
 CONFIG="$DATOS/config/drive.json"
 DESTINO="$DATOS/snapshot"
 ESPERA_RED="${BL_ESPERA_RED:-5}"
-UNIDAD_VISOR="business-ledger-viewer.service"
 
 log() { printf '%s\n' "$*"; }
 error() { printf 'ERROR: %s\n' "$*" >&2; }
@@ -65,11 +64,8 @@ main() {
     fi
     despues="$(huella)"
     if [[ "$antes" != "$despues" ]]; then
+        # El visor reabre la copia en cada consulta: no hace falta reiniciarlo.
         log "Datos actualizados."
-        # Si el visor ya está corriendo, reiniciarlo para que lea la copia nueva.
-        if systemctl --user is-active --quiet "$UNIDAD_VISOR"; then
-            systemctl --user try-restart --no-block "$UNIDAD_VISOR" || true
-        fi
     else
         log "Los datos ya estaban al día."
     fi
