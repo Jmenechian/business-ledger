@@ -9,6 +9,7 @@ const props = defineProps<{
   selected: number | null;
   open: boolean;
   loading: boolean;
+  readOnly?: boolean;
 }>();
 defineEmits<{ select: [id: number]; create: []; close: [] }>();
 const query = ref("");
@@ -112,7 +113,7 @@ const archived = computed(() =>
         </button>
       </details>
     </div>
-    <button class="add-client" @click="$emit('create')">
+    <button v-if="!readOnly" class="add-client" @click="$emit('create')">
       <Plus :size="17" /> Nuevo cliente
     </button>
     <div class="sidebar-foot">

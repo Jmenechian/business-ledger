@@ -103,7 +103,7 @@ For LAN use, bind one stable RFC1918/ULA private IP and configure the origin to 
 
 In HTTPS mode, TLS 1.2 or later is required on every interface. Startup checks certificate validity, SAN coverage, key pairing and the private password file before opening the ledger. Clients must validate chain trust themselves. Forwarded headers never establish HTTPS or Host trust; reverse-proxy TLS termination is unsupported. Use one server process: authentication sessions are held in its memory. Uvicorn access logging is disabled and concurrency is bounded. No service is deployed by installing or testing this code.
 
-Validate certificate trust and login from each target device before deployment. The synthetic backend tests do not establish compatibility or performance on the legacy viewer's actual hardware/browser. The future offline read-only viewer remains separate from this writer API.
+Validate certificate trust and login from each target device before deployment. The synthetic backend tests do not establish compatibility or performance on the legacy viewer's actual hardware/browser. The read-only viewer (see below) is a separate application, not part of this writer API.
 
 ## Windows local launcher
 
@@ -218,7 +218,7 @@ Authenticated statement downloads accept a movement belonging to the selected cu
 
 The compact A4 portrait layout contains only the customer name, issue date, eight accounting columns and final balance. It uses green headings, blue payment rows, repeating table headers and wrapped descriptions. Descriptions have no added row numbers; prices have no markers, and no range, opening-balance line, footnotes or page numbers are printed. Missing historical unit prices can be derived for display without changing stored values. Historical decimals remain visible. Spanish dates use the report timezone, initially America/Buenos_Aires; missing/invalid historical dates are never fabricated. Common Spanish text uses Helvetica; embedded fallback fonts cover additional glyphs, with otherwise unsupported characters explicitly represented as Unicode codes rather than missing-glyph boxes.
 
-The response is an attachment with a safe filename and no-store caching. Downloading, opening or printing never marks movements or changes work sessions. The main server is required for this writer-interface export; independent viewer PDF generation is a later milestone. Development tests extract text and exercise long multi-page reports; rendered synthetic samples are reviewed locally and remain outside Git.
+The response is an attachment with a safe filename and no-store caching. Downloading, opening or printing never marks movements or changes work sessions. The read-only viewer below produces the same statement from a snapshot without the main server. Development tests extract text and exercise long multi-page reports; rendered synthetic samples are reviewed locally and remain outside Git.
 
 ## Windows LAN HTTP mode
 
@@ -328,3 +328,42 @@ atomically replaces `<dest>/snapshot.db` and writes `<dest>/snapshot.json`
 (`published_at`, `sha256`, `schema_version`, `downloaded_at`). On any failure the
 previous snapshot is kept and the command exits with status 1. An expired or
 revoked authorization asks to run `autorizar` again.
+
+## Read-only viewer
+
+A separate application shows a verified snapshot to one local user without
+login, for example on a laptop while the main PC is off:
+
+```sh
+python -m backend.viewer --snapshot-dir DIR [--bind 127.0.0.1] [--port 8080] [--frontend frontend/dist]
+```
+
+It listens on a loopback address only (127.0.0.1 or ::1, default port 8080);
+other addresses are rejected. Open `http://127.0.0.1:8080/` exactly: the Host
+and Origin checks of the writer server apply. The compiled interface comes from
+`frontend/dist` unless `--frontend` points to another build.
+
+`DIR` contains `snapshot.db`, a complete single-file ledger, and
+`snapshot.json` with `published_at`, `sha256`, `schema_version`,
+`downloaded_at` and optionally `checked_at`. The downloader verifies the copy
+and replaces both files by atomic rename only. The viewer never runs
+migrations or creates files: each request opens `snapshot.db` with
+`mode=ro&immutable=1` and `PRAGMA query_only=ON`, so a replaced copy is used
+without restarting and no `-wal`/`-shm` files appear. A copy with another
+application ID or schema version, a damaged copy or a missing copy returns a
+Spanish 503 error.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | /api/health | Service status |
+| GET | /api/viewer/info | `solo_lectura`, `publicado`, `descargado`, `desactualizado`, `sin_copia`, `error` |
+| GET | /api/clients | Clients and balances, archived included |
+| GET | /api/clients/{id}/movements | Client history |
+| GET | /api/clients/{id}/reports/statement.pdf?from_movement_id=... | Same handler and PDF as the writer |
+
+No other route is registered, so every write method returns 404 or 405. The
+copy is `desactualizado` when it is missing or unusable, when no download or
+check is recorded, or when the latest one predates the current system boot
+(Linux `/proc/stat`, Windows uptime) or is older than seven days. The interface
+detects the viewer through `/api/viewer/info`, skips login, hides all write
+controls and shows the publication date, with a warning for stale copies.
