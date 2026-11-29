@@ -12,12 +12,15 @@ from backend.database.connection import Database
 from backend.router.frontend import register_frontend
 from backend.router.router import router
 from backend.services.backups import BackupService
+from backend.services.drive import DriveClient, DrivePublisher
 from backend.services.errors import LedgerError
 from backend.services.https_boundary import HTTPSBoundary
 from backend.services.passwords import Credential
 from backend.services.session_boundary import SessionBoundary
 from backend.services.sessions import AuthService, LoginLimit
 from backend.services.transport import origin_host
+
+SHUTDOWN_PUBLISH_SECONDS = 20
 
 
 def create_app(
@@ -28,20 +31,31 @@ def create_app(
     frontend_directory: Path | None = None,
     allow_http: bool = False,
     backup_directory: Path | None = None,
+    drive_config: Path | None = None,
 ) -> FastAPI:
     origin_host(origin, allow_http=allow_http)
+    if drive_config and not backup_directory:
+        raise ValueError("la publicación en Google Drive requiere una carpeta de backups")
     database = Database(database_path)
     backups = BackupService(database.path, backup_directory) if backup_directory else None
+    publisher = DrivePublisher(backups, DriveClient(drive_config)) if drive_config else None
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         database.initialize()
         if backups:
             backups.create_safely()
+        if publisher:
+            # Retries a publication left pending or failed before the last stop.
+            publisher.schedule()
         yield
         if backups:
             # Catches movements recorded outside a transfer before a clean stop.
             backups.create_safely()
+        if publisher:
+            publisher.schedule()
+            # Bounded: an unfinished upload stays pending for the next start.
+            publisher.wait(SHUTDOWN_PUBLISH_SECONDS)
 
     app = FastAPI(
         title="Business Ledger",
@@ -53,6 +67,7 @@ def create_app(
     )
     app.state.database = database
     app.state.backups = backups
+    app.state.publisher = publisher
     app.state.auth = AuthService(credential)
     app.state.secure_cookies = origin.startswith("https:")
     app.state.cookie_name = "__Host-ledger" if app.state.secure_cookies else "ledger-http"
