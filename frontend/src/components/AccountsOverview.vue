@@ -4,7 +4,11 @@ import { ChevronRight, Plus, RefreshCw, Search } from "@lucide/vue";
 import type { Client } from "../types";
 import { balanceLabel, money } from "../utils/format";
 
-const props = defineProps<{ clients: Client[]; loading: boolean }>();
+const props = defineProps<{
+  clients: Client[];
+  loading: boolean;
+  readOnly?: boolean;
+}>();
 defineEmits<{ select: [id: number]; refresh: []; create: [] }>();
 const query = ref("");
 const filtered = computed(() =>
@@ -55,7 +59,11 @@ const archived = computed(() =>
           placeholder="Buscar cliente…"
           aria-label="Buscar en todos los clientes"
       /></label>
-      <button class="button secondary" @click="$emit('create')">
+      <button
+        v-if="!readOnly"
+        class="button secondary"
+        @click="$emit('create')"
+      >
         <Plus :size="17" /> Nuevo cliente
       </button>
     </div>
@@ -64,7 +72,9 @@ const archived = computed(() =>
       {{
         query
           ? "No hay coincidencias."
-          : "Todavía no hay clientes. Creá una cuenta para empezar."
+          : readOnly
+            ? "No hay clientes en esta copia."
+            : "Todavía no hay clientes. Creá una cuenta para empezar."
       }}
     </p>
     <ul class="accounts-list" aria-label="Saldos por cliente">
