@@ -19,8 +19,12 @@ test("logs in, writes through HTTPS and revokes browser access on logout", async
     .fill("Contraseña sintética para navegador 42");
   await page.getByRole("button", { name: "Ingresar", exact: true }).click();
   await expect(
-    page.getByRole("button", { name: "Nueva entrega", exact: true }),
+    page.getByRole("heading", { name: "Todos los clientes", exact: true }),
   ).toBeVisible();
+  await page
+    .locator(".accounts-list")
+    .getByRole("button", { name: /Cuenta sintética API/ })
+    .click();
   if (info.project.name === "mobile")
     await page.getByRole("button", { name: "Cambiar cliente" }).click();
   await page
@@ -58,9 +62,10 @@ test("logs in, writes through HTTPS and revokes browser access on logout", async
       .filter({ visible: true }),
   ).toBeVisible();
   await page.reload();
-  if (info.project.name === "mobile")
-    await page.getByRole("button", { name: "Cambiar cliente" }).click();
-  await page.getByRole("button", { name: new RegExp(name) }).click();
+  await page
+    .locator(".accounts-list")
+    .getByRole("button", { name: new RegExp(name) })
+    .click();
   await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
   await expect(page.getByText("1 acción", { exact: true })).toBeVisible();
   await page

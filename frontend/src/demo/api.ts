@@ -93,6 +93,12 @@ export function demoAPI(): LedgerAPI {
     return row;
   }
   return {
+    archiveClient: async (id, archived) => {
+      const client = data.clients.find((item) => item.id === id);
+      if (!client) throw new ApiError("Cliente no encontrado.", 404);
+      client.archived = archived;
+      return copy(client);
+    },
     priceSuggestions: async (client, query) => {
       if (!data.clients.some((item) => item.id === client))
         throw new ApiError("Cliente no encontrado.", 404);
@@ -203,5 +209,6 @@ export function demoAPI(): LedgerAPI {
     workSessions: async () => groups.history(),
     startWorkSession: async (key) => groups.start(key),
     finishWorkSession: async (id) => groups.finish(id),
+    backupStatus: async () => ({ activo: false, ultimo: null, error: null }),
   };
 }

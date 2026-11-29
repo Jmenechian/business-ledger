@@ -5,6 +5,10 @@ test("groups confirmed entries, closes with exact partial totals and reopens its
 }) => {
   await page.goto("/?demo=1");
   await page
+    .locator(".accounts-list")
+    .getByRole("button", { name: /Taller Aurora/ })
+    .click();
+  await page
     .getByRole("button", { name: "Iniciar transferencia", exact: true })
     .click();
   await expect(page.getByText("0 acciones", { exact: true })).toBeVisible();

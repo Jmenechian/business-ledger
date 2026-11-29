@@ -12,13 +12,18 @@ import {
   Trash2,
   X,
   LockKeyhole,
-  ArrowUpRight,
+  Archive,
+  Sun,
+  Moon,
   Info,
   Check,
   ChevronRight,
   Download,
+  Eye,
+  TriangleAlert,
 } from "@lucide/vue";
 import ClientSidebar from "./components/ClientSidebar.vue";
+import AccountsOverview from "./components/AccountsOverview.vue";
 import LedgerTable from "./components/LedgerTable.vue";
 import LoginView from "./components/LoginView.vue";
 import MovementForm from "./components/MovementForm.vue";
@@ -30,12 +35,25 @@ import WorkSessionHistory from "./components/WorkSessionHistory.vue";
 import { ApiError, httpAPI } from "./api/client";
 import { savePDF, statementPDF, summaryFilename } from "./api/reports";
 import { demoAPI } from "./demo/api";
+import {
+  detectViewer,
+  readOnlyAPI,
+  viewerBanner,
+  type ViewerInfo,
+} from "./api/viewer";
 import { useLedger } from "./composables/useLedger";
-import { balanceLabel, dateLabel, money, sumAmounts } from "./utils/format";
+import { balanceLabel, dateLabel, money } from "./utils/format";
 
+const props = defineProps<{ viewer?: ViewerInfo | null }>();
 const demo = new URLSearchParams(window.location.search).get("demo") === "1";
 const encrypted = window.location.protocol === "https:";
-const api = demo ? demoAPI() : httpAPI();
+// Read-only copy: no login and no write controls; the server has no write routes.
+const readOnly = !demo && !!props.viewer;
+const viewerInfo = ref<ViewerInfo | null>(props.viewer ?? null);
+const banner = computed(() =>
+  viewerInfo.value ? viewerBanner(viewerInfo.value) : null,
+);
+const api = demo ? demoAPI() : readOnly ? readOnlyAPI(httpAPI()) : httpAPI();
 const ledger = useLedger(api);
 const pdfBusy = ref(false);
 const pdfError = ref("");
@@ -62,15 +80,34 @@ const {
   summary,
   historyOpen,
 } = ledger;
-const totals = computed(() => ({
-  debit: sumAmounts(rows.value.map((row) => row.debe)),
-  credit: sumAmounts(rows.value.map((row) => row.haber)),
-}));
+const dark = ref(true);
+try {
+  dark.value = localStorage.getItem("ledger-desktop-theme") !== "light";
+} catch {
+  /* Preference storage is optional. */
+}
+function applyTheme() {
+  document.documentElement.dataset.desktopTheme = dark.value ? "dark" : "light";
+}
+function toggleTheme() {
+  dark.value = !dark.value;
+  applyTheme();
+  try {
+    localStorage.setItem("ledger-desktop-theme", dark.value ? "dark" : "light");
+  } catch {
+    /* Keep the in-memory preference. */
+  }
+}
+applyTheme();
 const disabled = computed(
   () =>
     loading.value || busy.value || !current.value || !!editor.value?.uncertain,
 );
 onMounted(() => ledger.refresh());
+async function refresh(preferred?: number | null) {
+  if (readOnly) viewerInfo.value = (await detectViewer()) ?? viewerInfo.value;
+  await ledger.refresh(preferred);
+}
 function newClient() {
   formError.value = "";
   clientForm.value = true;
@@ -101,12 +138,12 @@ async function downloadPDF() {
 
 <template>
   <LoginView
-    v-if="!authenticated"
+    v-if="!authenticated && !readOnly"
     :busy="busy || loading"
     :error="error"
     @login="ledger.login"
   />
-  <div v-else class="app-shell">
+  <div v-else class="app-shell" :class="{ 'read-only': readOnly }">
     <header class="topbar">
       <a class="brand" :href="demo ? '/?demo=1' : '/'"
         ><span class="brand-mark"><BookOpen :size="21" /></span
@@ -114,12 +151,21 @@ async function downloadPDF() {
       ><span class="topbar-divider desktop-only"></span
       ><span class="topbar-section desktop-only">Cuentas corrientes</span>
       <div class="topbar-right">
+        <button
+          class="icon-button desktop-only"
+          :aria-label="dark ? 'Usar modo claro' : 'Usar modo oscuro'"
+          @click="toggleTheme"
+        >
+          <Sun v-if="dark" :size="18" /><Moon v-else :size="18" />
+        </button>
         <span v-if="demo" class="demo-badge"
           >DEMO <span class="desktop-only">· Datos ficticios</span></span
+        ><span v-else-if="readOnly" class="private-badge"
+          ><Eye :size="15" /> Solo lectura</span
         ><span v-else class="private-badge"
           ><LockKeyhole :size="13" /> Acceso privado</span
         ><button
-          v-if="!demo"
+          v-if="!demo && !readOnly"
           class="icon-button"
           aria-label="Cerrar sesión"
           :disabled="busy"
@@ -136,21 +182,37 @@ async function downloadPDF() {
       :selected="clientID"
       :open="sidebar"
       :loading="loading"
+      :read-only="readOnly"
       @select="ledger.select"
       @create="newClient"
       @close="sidebar = false"
     />
     <main class="workspace" id="main-content">
+      <div
+        v-if="banner"
+        class="viewer-banner"
+        :class="{ 'viewer-warning': banner.warning }"
+        role="status"
+      >
+        <span class="viewer-banner-title"
+          ><Eye :size="20" />{{ banner.text }}</span
+        ><span v-if="banner.warning" class="viewer-banner-warning"
+          ><TriangleAlert :size="20" />{{ banner.warning }}</span
+        >
+      </div>
       <div class="breadcrumb">
-        <span>Clientes</span><ChevronRight :size="13" /><span
-          >Cuenta corriente</span
+        <button class="overview-link" @click="ledger.showOverview">
+          Todos los clientes
+        </button>
+        <template v-if="current"
+          ><ChevronRight :size="13" /><span>Cuenta corriente</span></template
         ><span v-if="demo" class="demo-explanation desktop-only"
           >Los cambios se guardan solo en esta pestaña.</span
         >
       </div>
       <p v-if="error" class="notice error-notice" role="alert">
         {{ error
-        }}<button :disabled="loading" @click="ledger.refresh()">
+        }}<button :disabled="loading" @click="refresh()">
           Actualizar cuenta
         </button>
       </p>
@@ -160,7 +222,16 @@ async function downloadPDF() {
           Retomar envío
         </button>
       </p>
-      <div class="workspace-title">
+      <AccountsOverview
+        v-if="!current"
+        :clients="clients"
+        :loading="loading"
+        :read-only="readOnly"
+        @select="ledger.select"
+        @refresh="refresh()"
+        @create="newClient"
+      />
+      <div v-else class="workspace-title">
         <div>
           <button
             class="mobile-client-select mobile-only"
@@ -181,7 +252,7 @@ async function downloadPDF() {
         <button
           class="button secondary refresh-button"
           :disabled="loading || busy"
-          @click="ledger.refresh()"
+          @click="refresh()"
         >
           <RefreshCw :size="16" :class="{ spinning: loading }" /><span
             class="desktop-only"
@@ -190,6 +261,7 @@ async function downloadPDF() {
         </button>
       </div>
       <WorkSessionPanel
+        v-if="!readOnly"
         :session="workSession"
         :disabled="busy || loading"
         :pending="!!editor?.uncertain"
@@ -202,7 +274,7 @@ async function downloadPDF() {
         ><section class="account-overview" aria-label="Resumen de la cuenta">
           <div class="balance-summary" :class="{ credit: current.saldo < 0 }">
             <span class="section-label">{{ balanceLabel(current.saldo) }}</span
-            ><strong>{{ money(Math.abs(current.saldo)) }}</strong
+            ><strong>{{ money(current.saldo) }}</strong
             ><span class="balance-note"
               ><span class="status-dot"></span
               >{{
@@ -214,27 +286,23 @@ async function downloadPDF() {
               }}</span
             >
           </div>
-          <div class="summary-metric">
-            <span class="metric-icon"><ArrowUpRight :size="19" /></span
-            ><span
-              >Total debe<strong>{{ money(totals.debit) }}</strong
-              ><small>Entregas del historial</small></span
-            >
-          </div>
-          <div class="summary-metric">
-            <span class="metric-icon payment"><ArrowDownLeft :size="19" /></span
-            ><span
-              >Total haber<strong>{{ money(totals.credit) }}</strong
-              ><small>Pagos del historial</small></span
-            >
-          </div>
+          <button
+            v-if="!readOnly"
+            class="button secondary archive-client"
+            :disabled="disabled"
+            @click="ledger.archiveClient"
+          >
+            <Archive :size="16" />{{
+              current.archived ? "Restaurar cliente" : "Archivar cliente"
+            }}
+          </button>
         </section>
         <div class="ledger-toolbar">
           <div class="toolbar-label">
             <span class="status-dot"></span> Movimientos
             <span class="count">{{ rows.length }}</span>
           </div>
-          <div class="entry-actions">
+          <div v-if="!readOnly" class="entry-actions">
             <button
               class="button secondary payment-button"
               :disabled="disabled"
@@ -293,7 +361,7 @@ async function downloadPDF() {
               <Download :size="15" />
               {{ pdfBusy ? "Generando PDF…" : "Descargar PDF desde aquí" }}
             </button>
-            <template v-if="selected.origin === 'native'"
+            <template v-if="!readOnly && selected.origin === 'native'"
               ><button
                 class="button compact secondary"
                 :disabled="disabled"
@@ -312,7 +380,7 @@ async function downloadPDF() {
               >
                 <Trash2 :size="15" /> Eliminar
               </button></template
-            ><span v-else class="protected-label"
+            ><span v-else-if="!readOnly" class="protected-label"
               ><LockKeyhole :size="15" /> Historial protegido</span
             ><button
               class="icon-button"
@@ -326,19 +394,15 @@ async function downloadPDF() {
         <p v-if="pdfError" class="notice error-notice" role="alert">
           {{ pdfError }}
         </p>
-        <p class="workspace-note">
+        <p v-if="readOnly" class="workspace-note">
+          <Info :size="14" /> Para descargar un resumen, tocá un movimiento y
+          después «Descargar PDF desde aquí».
+        </p>
+        <p v-else class="workspace-note">
           <Info :size="14" /> Los movimientos se guardan al confirmarlos. Las
           fechas no cambian el orden del libro.
         </p></template
       >
-      <section v-else class="empty-state no-client">
-        <BookOpen :size="38" />
-        <h2>Empecemos por un cliente</h2>
-        <p>Creá una cuenta para registrar entregas y pagos.</p>
-        <button class="button primary" @click="newClient">
-          <Plus :size="17" /> Nuevo cliente
-        </button>
-      </section>
       <footer class="workspace-footer">
         <span
           >Business Ledger <span class="footer-dot">·</span> Tu trabajo, en
@@ -346,9 +410,11 @@ async function downloadPDF() {
         ><span>{{
           demo
             ? "Demostración con datos sintéticos"
-            : encrypted
-              ? "Libro privado · Conexión segura"
-              : "Red local · Acceso con contraseña"
+            : readOnly
+              ? "Copia de consulta · No se pueden hacer cambios"
+              : encrypted
+                ? "Libro privado · Conexión segura"
+                : "Red local · Acceso con contraseña"
         }}</span>
       </footer>
     </main>
@@ -386,6 +452,8 @@ async function downloadPDF() {
       :kind="editor.kind"
       :row="editor.row"
       :input="editor.input"
+      :draft="editor.uncertain ? undefined : editor.fields"
+      @draft-change="ledger.rememberDraft"
       :busy="busy"
       :error="formError"
       :uncertain="editor.uncertain"

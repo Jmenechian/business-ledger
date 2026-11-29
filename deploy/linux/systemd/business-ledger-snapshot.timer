@@ -1,0 +1,11 @@
+[Unit]
+Description=Business Ledger: refresh the data snapshot every 30 minutes
+
+[Timer]
+OnStartupSec=30min
+OnUnitActiveSec=30min
+RandomizedDelaySec=2min
+Unit=business-ledger-snapshot.service
+
+[Install]
+WantedBy=timers.target

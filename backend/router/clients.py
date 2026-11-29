@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Response
 
 from backend.controllers import client_controller
-from backend.models.client import Client, ClientCreate
+from backend.models.client import Client, ClientArchive, ClientCreate
 from backend.router.dependencies import ClientID, DatabaseDependency
 from backend.router.json_route import ExactJSONRoute
 
@@ -23,3 +23,8 @@ def get_clients(database: DatabaseDependency):
 @router.get("/{client_id}", response_model=Client)
 def get_client(client_id: ClientID, database: DatabaseDependency):
     return client_controller.get_client(database, client_id)
+
+
+@router.put("/{client_id}/archive", response_model=Client)
+def archive_client(client_id: ClientID, input: ClientArchive, database: DatabaseDependency):
+    return client_controller.archive_client(database, client_id, input.archived)

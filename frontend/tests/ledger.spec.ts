@@ -9,6 +9,10 @@ test("demo browses customers, creates, edits and deletes a delivery", async ({
       apiCalls.push(request.url());
   });
   await page.goto("/?demo=1");
+  await page
+    .locator(".accounts-list")
+    .getByRole("button", { name: /Taller Aurora/ })
+    .click();
   await expect(
     page.getByRole("heading", { name: "Taller Aurora · ejemplo", exact: true }),
   ).toBeVisible();
@@ -50,6 +54,10 @@ test("mobile and desktop retain the complete ledger and protected history", asyn
   page,
 }, testInfo) => {
   await page.goto("/?demo=1");
+  await page
+    .locator(".accounts-list")
+    .getByRole("button", { name: /Taller Aurora/ })
+    .click();
   await expect(
     page.getByRole("heading", { name: "Taller Aurora · ejemplo", exact: true }),
   ).toBeVisible();
@@ -93,6 +101,10 @@ test("records a payment, creates an empty client and renders untrusted text safe
   page,
 }, testInfo) => {
   await page.goto("/?demo=1");
+  await page
+    .locator(".accounts-list")
+    .getByRole("button", { name: /Taller Aurora/ })
+    .click();
   await page
     .getByRole("button", { name: "Registrar pago", exact: true })
     .click();

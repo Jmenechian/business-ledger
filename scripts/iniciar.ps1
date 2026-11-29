@@ -4,6 +4,7 @@ param([switch]$Lan, [string]$DireccionLAN)
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path $PSScriptRoot -Parent)
 . (Join-Path $PSScriptRoot 'lan.ps1')
+. (Join-Path $PSScriptRoot 'dependencias.ps1')
 try {
     if (Get-NetTCPConnection -LocalPort 8443 -State Listen -ErrorAction SilentlyContinue) {
         throw 'El puerto 8443 esta ocupado. Detene la instancia anterior antes de continuar.'
@@ -14,20 +15,15 @@ try {
         $bindAddress = Get-LedgerLanAddress -Address $DireccionLAN
         $origin = "http://${bindAddress}:8443"
     } elseif ($DireccionLAN) { throw 'DireccionLAN requiere el modo -Lan.' }
-    $python = Join-Path (Get-Location) '.venv\Scripts\python.exe'
-    if (-not (Test-Path -LiteralPath $python)) {
-        & python -m venv .venv
-        if ($LASTEXITCODE -ne 0) { throw 'Se requiere Python 3.11 o posterior.' }
+    # Starting never installs or downloads; only a first run prepares the app.
+    if (-not (Test-LedgerInstalled)) {
+        Write-Host 'Primera ejecucion: preparando la aplicacion (requiere internet).'
+        & (Join-Path $PSScriptRoot 'actualizar.ps1')
+        if ($LASTEXITCODE -ne 0) { throw 'No se pudo preparar la aplicacion.' }
+    } elseif (Test-LedgerUpdatePending) {
+        Write-Host 'Hay dependencias nuevas sin instalar. Ejecuta actualizar.bat cuando puedas.' -ForegroundColor Yellow
     }
-    & $python -m pip install -r backend/requirements.txt
-    if ($LASTEXITCODE -ne 0) { throw 'No se pudieron instalar las dependencias Python.' }
-    Push-Location frontend
-    try {
-        & npm.cmd ci
-        if ($LASTEXITCODE -ne 0) { throw 'No se pudieron instalar las dependencias web. Se requiere Node 22.12+.' }
-        & npm.cmd run build
-        if ($LASTEXITCODE -ne 0) { throw 'No se pudo compilar la interfaz.' }
-    } finally { Pop-Location }
+    $python = Join-Path (Get-Location) '.venv\Scripts\python.exe'
 
     $runtime = Join-Path (Get-Location) 'private\local-test'
     $privateRoot = Split-Path $runtime -Parent
@@ -87,7 +83,9 @@ try {
     }
     try {
         Write-Host "Business Ledger: $origin. Ctrl+C para detener."
-        $serverArguments = @('-m', 'backend.server', '--db', $database, '--bind', $bindAddress, '--port', '8443', '--origin', $origin, '--password-file', $passwordFile)
+        $serverArguments = @('-m', 'backend.server', '--db', $database, '--bind', $bindAddress, '--port', '8443', '--origin', $origin, '--password-file', $passwordFile, '--backup-dir', (Join-Path $runtime 'backups'))
+        $driveConfig = Join-Path $runtime 'drive.json'
+        if (Test-Path -LiteralPath $driveConfig) { $serverArguments += @('--drive-config', $driveConfig) }
         if ($Lan) { $serverArguments += '--allow-http' }
         else { $serverArguments += @('--tls-cert', (Join-Path $runtime 'localhost.pem'), '--tls-key', (Join-Path $runtime 'localhost.key')) }
         & $python @serverArguments

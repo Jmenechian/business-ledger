@@ -1,10 +1,16 @@
 <script setup lang="ts">
-import { computed, reactive } from "vue";
+import { computed, reactive, watch } from "vue";
 import { ArrowRight, Info } from "@lucide/vue";
 import FormDialog from "./FormDialog.vue";
 import PriceSuggestions from "./PriceSuggestions.vue";
 import type { SuggestionLoader } from "../composables/usePriceSuggestions";
-import type { Client, Movement, MovementInput, MovementKind } from "../types";
+import type {
+  Client,
+  Movement,
+  MovementInput,
+  MovementKind,
+  MovementDraft,
+} from "../types";
 import {
   adjustPrice,
   deliveryTotal,
@@ -17,12 +23,17 @@ const props = defineProps<{
   kind: MovementKind;
   row?: Movement;
   input?: MovementInput;
+  draft?: MovementDraft;
   busy: boolean;
   error: string;
   uncertain: boolean;
   loadSuggestions?: SuggestionLoader;
 }>();
-const emit = defineEmits<{ save: [input: MovementInput]; close: [] }>();
+const emit = defineEmits<{
+  save: [input: MovementInput];
+  close: [];
+  draftChange: [draft: MovementDraft];
+}>();
 const form = reactive({
   detalle: props.input?.detalle ?? props.row?.detalle ?? "",
   cant: String(props.input?.cant ?? props.row?.cant ?? ""),
@@ -32,8 +43,17 @@ const form = reactive({
   haber: String(props.input?.haber ?? props.row?.haber ?? ""),
   n_remito: props.input?.n_remito ?? props.row?.n_remito ?? "",
   fecha: props.input?.fecha ?? props.row?.fecha ?? "",
+  ...props.draft,
   validation: "",
 });
+watch(
+  form,
+  () => {
+    const { validation: _validation, ...draft } = form;
+    emit("draftChange", draft);
+  },
+  { flush: "sync" },
+);
 const total = computed(() => {
   try {
     return props.kind === "delivery"
@@ -220,7 +240,7 @@ function submit() {
           :disabled="busy"
           @click="emit('close')"
         >
-          {{ uncertain ? "Volver a la cuenta" : "Cancelar" }}</button
+          {{ row ? "Cancelar" : "Volver a la cuenta" }}</button
         ><button class="button primary" :disabled="busy">
           {{
             busy
