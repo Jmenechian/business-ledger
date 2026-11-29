@@ -9,11 +9,14 @@ const local = path.join(
   ".venv",
   process.platform === "win32" ? "Scripts/python.exe" : "bin/python",
 );
+const viewer = process.argv.includes("--viewer");
 const child = spawn(
   existsSync(local) ? local : "python",
   [
     "-m",
-    "backend.tests.browser_server",
+    viewer
+      ? "backend.tests.viewer_browser_server"
+      : "backend.tests.browser_server",
     ...(process.argv.includes("--http") ? ["--http"] : []),
   ],
   { cwd: root, stdio: "inherit" },
