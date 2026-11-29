@@ -20,6 +20,31 @@ from backend.services.sessions import AuthService, LoginLimit
 from backend.services.transport import origin_host
 
 
+def register_error_handlers(app: FastAPI) -> None:
+    @app.exception_handler(LedgerError)
+    async def ledger_error(request: Request, error: LedgerError):
+        headers = {"Retry-After": str(error.seconds)} if isinstance(error, LoginLimit) else None
+        return JSONResponse({"error": str(error)}, status_code=error.status, headers=headers)
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_error(request: Request, error: RequestValidationError):
+        return JSONResponse(
+            {"error": "los datos no son válidos o contienen campos no permitidos"},
+            status_code=400,
+        )
+
+    @app.exception_handler(HTTPException)
+    async def http_error(request: Request, error: HTTPException):
+        message = "método no permitido" if error.status_code == 405 else "ruta no encontrada"
+        return JSONResponse(
+            {"error": message}, status_code=error.status_code, headers=error.headers
+        )
+
+    @app.exception_handler(Exception)
+    async def internal_error(request: Request, error: Exception):
+        return JSONResponse({"error": "no se pudo completar la operación"}, status_code=500)
+
+
 def create_app(
     database_path: Path,
     *,
@@ -59,29 +84,7 @@ def create_app(
     app.add_middleware(SessionBoundary, auth=app.state.auth, cookie_name=app.state.cookie_name)
     app.add_middleware(HTTPSBoundary, origin=origin, allow_http=allow_http)
 
-    @app.exception_handler(LedgerError)
-    async def ledger_error(request: Request, error: LedgerError):
-        headers = {"Retry-After": str(error.seconds)} if isinstance(error, LoginLimit) else None
-        return JSONResponse({"error": str(error)}, status_code=error.status, headers=headers)
-
-    @app.exception_handler(RequestValidationError)
-    async def validation_error(request: Request, error: RequestValidationError):
-        return JSONResponse(
-            {"error": "los datos no son válidos o contienen campos no permitidos"},
-            status_code=400,
-        )
-
-    @app.exception_handler(HTTPException)
-    async def http_error(request: Request, error: HTTPException):
-        message = "método no permitido" if error.status_code == 405 else "ruta no encontrada"
-        return JSONResponse(
-            {"error": message}, status_code=error.status_code, headers=error.headers
-        )
-
-    @app.exception_handler(Exception)
-    async def internal_error(request: Request, error: Exception):
-        return JSONResponse({"error": "no se pudo completar la operación"}, status_code=500)
-
+    register_error_handlers(app)
     app.include_router(router)
     register_frontend(
         app, frontend_directory or Path(__file__).resolve().parent.parent / "frontend" / "dist"
