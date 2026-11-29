@@ -1,0 +1,70 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate tag
+        run: |
+          [[ "$TAG" =~ ^v[0-9A-Za-z._-]{1,64}$ ]] || { echo "Invalid tag: $TAG"; exit 1; }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+        working-directory: frontend
+      - run: npm run build
+        working-directory: frontend
+      # Same Python minor version as the Linux Mint 22 / Ubuntu 24.04 laptop.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - name: Check wheel-only install and viewer imports
+        run: |
+          python -m pip install --only-binary=:all: -r backend/requirements.txt
+          python -c 'import backend.viewer, backend.drive'
+      - name: Check deployment scripts
+        run: |
+          for f in deploy/linux/*.sh; do bash -n "$f"; done
+          shellcheck -S warning deploy/linux/*.sh
+      - name: Package
+        run: |
+          set -euo pipefail
+          name="business-ledger-$TAG"
+          stage="$RUNNER_TEMP/$name"
+          mkdir -p "$stage/frontend"
+          # git archive ships only tracked files: no local data or build caches.
+          git archive --format=tar HEAD backend deploy/linux | tar -x -C "$stage"
+          rm -rf "$stage/backend/tests" "$stage/backend/requirements-dev.txt"
+          cp -R frontend/dist "$stage/frontend/dist"
+          printf '%s\n' "$TAG" > "$stage/VERSION"
+          tar -C "$RUNNER_TEMP" --sort=name --owner=0 --group=0 --numeric-owner \
+            -czf "$name.tar.gz" "$name"
+          sha256sum "$name.tar.gz" > "$name.tar.gz.sha256"
+          tar -tzf "$name.tar.gz" | sed -n '1,40p'
+          cat "$name.tar.gz.sha256"
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          files=("business-ledger-$TAG.tar.gz" "business-ledger-$TAG.tar.gz.sha256")
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${files[@]}" --clobber
+          else
+            gh release create "$TAG" "${files[@]}" --verify-tag --title "$TAG" \
+              --notes "Read-only viewer package for Linux (backend, built frontend, deploy/linux)."
+          fi

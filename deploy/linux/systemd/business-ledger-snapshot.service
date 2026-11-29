@@ -1,0 +1,20 @@
+[Unit]
+Description=Business Ledger: download the latest published data snapshot
+Documentation=file:///opt/business-ledger/current/deploy/linux/README.md
+After=business-ledger-update.service
+Before=business-ledger-viewer.service
+ConditionPathExists=/opt/business-ledger/bin/descargar-datos.sh
+
+[Service]
+Type=oneshot
+# Started at boot and by business-ledger-snapshot.timer. A failed download
+# keeps the previous copy; the viewer does not require this unit.
+ExecStart=/opt/business-ledger/bin/descargar-datos.sh
+Environment=BL_ESPERA_RED=5
+TimeoutStartSec=4min
+Nice=5
+NoNewPrivileges=yes
+UMask=0077
+
+[Install]
+WantedBy=default.target
