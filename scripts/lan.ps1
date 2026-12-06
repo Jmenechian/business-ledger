@@ -11,8 +11,18 @@ function Get-LedgerLanAddress {
     param([string]$Address)
     $adapters = @(Get-NetAdapter -ErrorAction Stop | Where-Object { $_.Status -eq 'Up' })
     $candidates = @(foreach ($adapter in $adapters) {
-        Get-NetIPAddress -InterfaceIndex $adapter.InterfaceIndex -AddressFamily IPv4 -AddressState Preferred -ErrorAction Stop |
-            Where-Object { Test-LedgerPrivateIPv4 $_.IPAddress }
+        # An active adapter may have no usable IPv4 (VPN, Hyper-V, Bluetooth); skip it.
+        $addresses = @(Get-NetIPAddress -InterfaceIndex $adapter.InterfaceIndex -AddressFamily IPv4 -AddressState Preferred -ErrorAction SilentlyContinue)
+        foreach ($item in $addresses) {
+            if (Test-LedgerPrivateIPv4 $item.IPAddress) {
+                [pscustomobject]@{
+                    IPAddress = $item.IPAddress
+                    InterfaceAlias = $item.InterfaceAlias
+                    InterfaceIndex = [int]$adapter.InterfaceIndex
+                    Hardware = ($adapter.HardwareInterface -eq $true)
+                }
+            }
+        }
     })
     $candidates = @($candidates | Sort-Object IPAddress -Unique)
     if ($candidates.Count -eq 0) {
@@ -26,11 +36,16 @@ function Get-LedgerLanAddress {
     }
     if ($candidates.Count -eq 1) { return $candidates[0].IPAddress }
 
-    # Prefer the adapter Windows already uses for outbound traffic (usually the LAN/Wi-Fi).
-    $routeMetrics = @(foreach ($route in (Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue)) {
+    # VPN and virtual adapters are not hardware interfaces; prefer real Wi-Fi/Ethernet when present.
+    $hardware = @($candidates | Where-Object { $_.Hardware })
+    $pool = if ($hardware.Count -gt 0) { $hardware } else { $candidates }
+    if ($pool.Count -eq 1) { return (Select-LedgerAutomaticAddress $pool[0] $candidates.Count) }
+
+    # Among those, prefer the adapter Windows uses for outbound traffic (live routes only).
+    $routeMetrics = @(foreach ($route in (Get-NetRoute -DestinationPrefix '0.0.0.0/0' -PolicyStore ActiveStore -ErrorAction SilentlyContinue)) {
         $ipInterface = Get-NetIPInterface -InterfaceIndex $route.InterfaceIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue |
             Select-Object -First 1
-        if ($null -ne $ipInterface) {
+        if ($null -ne $ipInterface -and ($pool | Where-Object { $_.InterfaceIndex -eq [int]$route.InterfaceIndex })) {
             [pscustomobject]@{
                 InterfaceIndex = [int]$route.InterfaceIndex
                 Metric = [int]$route.RouteMetric + [int]$ipInterface.InterfaceMetric
@@ -42,8 +57,8 @@ function Get-LedgerLanAddress {
         $bestInterfaces = @($routeMetrics | Where-Object { $_.Metric -eq $bestMetric } |
             Select-Object -ExpandProperty InterfaceIndex -Unique)
         if ($bestInterfaces.Count -eq 1) {
-            $preferred = @($candidates | Where-Object { $_.InterfaceIndex -eq $bestInterfaces[0] })
-            if ($preferred.Count -eq 1) { return $preferred[0].IPAddress }
+            $preferred = @($pool | Where-Object { $_.InterfaceIndex -eq $bestInterfaces[0] })
+            if ($preferred.Count -eq 1) { return (Select-LedgerAutomaticAddress $preferred[0] $candidates.Count) }
         }
     }
 
@@ -57,4 +72,11 @@ function Get-LedgerLanAddress {
         throw 'Seleccion de red no valida.'
     }
     return $candidates[$selection - 1].IPAddress
+}
+
+function Select-LedgerAutomaticAddress {
+    param($Candidate, [int]$Total)
+    Write-Host ("Red elegida automaticamente: {0} ({1}) entre {2} direcciones." -f $Candidate.IPAddress, $Candidate.InterfaceAlias, $Total)
+    Write-Host 'Si no es la red de los celulares, ejecuta con -DireccionLAN <ip>.'
+    return $Candidate.IPAddress
 }
