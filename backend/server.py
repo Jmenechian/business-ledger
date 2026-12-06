@@ -20,6 +20,10 @@ def main() -> None:
     parser.add_argument("--tls-key", type=Path)
     parser.add_argument("--allow-http", action="store_true", help="Permitir HTTP en la red privada")
     parser.add_argument("--password-file", type=Path, default=Path("private/password.json"))
+    parser.add_argument("--backup-dir", type=Path, help="Carpeta local de backups automáticos")
+    parser.add_argument(
+        "--drive-config", type=Path, help="Configuración privada para publicar en Google Drive"
+    )
     arguments = parser.parse_args()
     try:
         transport = Transport(
@@ -32,6 +36,8 @@ def main() -> None:
         )
         context = transport.ssl_context()
         credential = read_credential(arguments.password_file)
+        if arguments.drive_config and not arguments.backup_dir:
+            raise ValueError("--drive-config requiere --backup-dir")
     except ValueError as error:
         parser.error(str(error))
     configuration = uvicorn.Config(
@@ -40,6 +46,8 @@ def main() -> None:
             origin=arguments.origin,
             credential=credential,
             allow_http=arguments.allow_http,
+            backup_directory=arguments.backup_dir,
+            drive_config=arguments.drive_config,
         ),
         host=arguments.bind,
         port=arguments.port,

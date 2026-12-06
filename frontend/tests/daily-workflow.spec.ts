@@ -4,6 +4,10 @@ test("opens each customer's history at its last movement", async ({
   page,
 }, info) => {
   await page.goto("/?demo=1");
+  await page
+    .locator(".accounts-list")
+    .getByRole("button", { name: /Taller Aurora/ })
+    .click();
   async function expectEnd() {
     if (info.project.name === "mobile") {
       await expect(
@@ -65,6 +69,10 @@ test("requires both payment amount and date before saving", async ({
   page,
 }) => {
   await page.goto("/?demo=1");
+  await page
+    .locator(".accounts-list")
+    .getByRole("button", { name: /Taller Aurora/ })
+    .click();
   await page
     .getByRole("button", { name: "Registrar pago", exact: true })
     .click();

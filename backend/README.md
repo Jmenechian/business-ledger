@@ -8,6 +8,7 @@ Python 3.11+, FastAPI, Pydantic and SQLite 3.37+. Run commands from the reposito
 backend/
   main.py                  Application factory, lifespan and error handling
   server.py                HTTP/HTTPS server entry point
+  drive.py                 Google Drive authorization, publish and download CLI
   router/                  Small routers and HTTP dependencies
   controllers/             Use cases and transaction boundaries
   models/                  Typed request/response models
@@ -102,14 +103,18 @@ For LAN use, bind one stable RFC1918/ULA private IP and configure the origin to 
 
 In HTTPS mode, TLS 1.2 or later is required on every interface. Startup checks certificate validity, SAN coverage, key pairing and the private password file before opening the ledger. Clients must validate chain trust themselves. Forwarded headers never establish HTTPS or Host trust; reverse-proxy TLS termination is unsupported. Use one server process: authentication sessions are held in its memory. Uvicorn access logging is disabled and concurrency is bounded. No service is deployed by installing or testing this code.
 
-Validate certificate trust and login from each target device before deployment. The synthetic backend tests do not establish compatibility or performance on the legacy viewer's actual hardware/browser. The future offline read-only viewer remains separate from this writer API.
+Validate certificate trust and login from each target device before deployment. The synthetic backend tests do not establish compatibility or performance on the legacy viewer's actual hardware/browser. The read-only viewer (see below) is a separate application, not part of this writer API.
 
 ## Windows local launcher
 
-Run `iniciar.bat` from the repository root. It installs Python runtime and locked
-frontend dependencies, builds the frontend, and runs a single HTTPS backend that
-serves the compiled interface. Python 3.11+ and Node.js 22.12+ must be on PATH.
-The console stays open; Ctrl+C stops the server.
+Run `actualizar.bat` from the repository root to install the Python runtime and
+locked frontend dependencies and build the frontend. Run it again after
+downloading a new version; it refuses to run while the server is listening.
+`iniciar.bat` never installs or downloads anything: it prepares the application
+only when it is missing, warns when `requirements.txt` or `package-lock.json`
+changed since the last update, and runs a single HTTPS backend that serves the
+compiled interface. Python 3.11+ and Node.js 22.12+ must be on PATH. The console
+stays open; Ctrl+C stops the server.
 
 On Windows the server uses a Selector event loop for socket-based HTTP/TLS,
 avoiding Proactor shutdown callback failures after a peer resets a connection.
@@ -213,7 +218,7 @@ Authenticated statement downloads accept a movement belonging to the selected cu
 
 The compact A4 portrait layout contains only the customer name, issue date, eight accounting columns and final balance. It uses green headings, blue payment rows, repeating table headers and wrapped descriptions. Descriptions have no added row numbers; prices have no markers, and no range, opening-balance line, footnotes or page numbers are printed. Missing historical unit prices can be derived for display without changing stored values. Historical decimals remain visible. Spanish dates use the report timezone, initially America/Buenos_Aires; missing/invalid historical dates are never fabricated. Common Spanish text uses Helvetica; embedded fallback fonts cover additional glyphs, with otherwise unsupported characters explicitly represented as Unicode codes rather than missing-glyph boxes.
 
-The response is an attachment with a safe filename and no-store caching. Downloading, opening or printing never marks movements or changes work sessions. The main server is required for this writer-interface export; independent viewer PDF generation is a later milestone. Development tests extract text and exercise long multi-page reports; rendered synthetic samples are reviewed locally and remain outside Git.
+The response is an attachment with a safe filename and no-store caching. Downloading, opening or printing never marks movements or changes work sessions. The read-only viewer below produces the same statement from a snapshot without the main server. Development tests extract text and exercise long multi-page reports; rendered synthetic samples are reviewed locally and remain outside Git.
 
 ## Windows LAN HTTP mode
 
@@ -236,3 +241,129 @@ python -m backend.server --db data/ledger.db --bind 192.168.50.10 --port 8443 --
 ```
 
 HTTP mode rejects public/wildcard bind addresses, public origins and TLS file arguments. HTTPS continues to require its certificate and key. Both modes enforce the configured Host/Origin, password, session expiry and SameSite/HttpOnly cookies. HTTP uses a distinct `ledger-http` cookie without Secure; HTTPS retains `__Host-ledger` with Secure. Restarting revokes all authentication sessions.
+
+### Client archive
+
+`PUT /api/clients/{id}/archive` accepts `{"archived": true}` or `{"archived": false}` under the existing authenticated, same-origin boundary. Setting the same state again is safe. Schema v4 adds an archive flag with existing clients active by default; movement history, balances and imported protections are unchanged. Client lists include the flag so the interface can separate active accounts from the reversible archive. Archived accounts remain available for history and PDF queries.
+
+## Local backups
+
+With `--backup-dir`, the server copies the ledger with SQLite's online backup
+API when it starts, after each finished work transfer and on a clean stop. Each
+copy is a single self-contained file that must pass `integrity_check`,
+`foreign_key_check` and an application check before it is kept, with a SHA-256
+file beside it. A copy identical to the latest one is discarded. A failed backup
+never undoes a committed change; the interface warns after finishing a transfer
+and `GET /api/backups/status` reports the latest copy and error.
+
+Retention keeps at most four copies: the latest one and the newest copy made
+before the start of the current week, month and year (America/Buenos_Aires).
+Every retained copy was the latest one when its boundary passed, so a slot is
+never lost by pruning intermediate copies.
+
+The launchers store copies in `private/local-test/backups`. Restore with the
+server stopped:
+
+```sh
+python -m backend.backup listar --db private/local-test/ledger.db --dir private/local-test/backups
+python -m backend.backup restaurar --db private/local-test/ledger.db --dir private/local-test/backups --archivo <name>
+```
+
+Restore verifies the checksum and integrity first and keeps the replaced ledger
+as `antes-de-restaurar-*.db`, outside retention. `restaurar-backup.bat` runs the
+same steps interactively. These copies live on the same disk as the ledger; the
+latest one can also be published off-machine to Google Drive.
+
+## Google Drive publication
+
+The PC publishes its latest verified backup to the owner's Google Drive as a
+single private file, `business-ledger-snapshot.db`; a read-only viewer
+downloads it. Only the standard library is used and the only OAuth scope is
+`drive.file`, so the app sees nothing but the files it created. There are no
+public links.
+
+One-time Google Cloud console setup (free tier):
+
+1. Create a project at console.cloud.google.com.
+2. APIs & Services → Library → enable **Google Drive API**.
+3. OAuth consent screen: user type **External**, fill the app name and contact
+   email, add the scope `https://www.googleapis.com/auth/drive.file` only, then
+   **Publish app** to *In production* (testing-mode tokens expire after 7 days).
+   An unverified-app warning during authorization is expected for personal use.
+4. Credentials → Create credentials → OAuth client ID → **Desktop app**.
+5. Copy the client ID and secret into a private config file outside Git, for
+   example `private/local-test/drive.json`:
+
+   ```json
+   {"client_id": "<id>.apps.googleusercontent.com", "client_secret": "<secret>"}
+   ```
+
+6. Authorize once on each machine (PC and viewer), each with its own copy of the
+   file. A browser opens on a `127.0.0.1` loopback redirect with PKCE; the
+   refresh token is stored in the same file:
+
+   ```sh
+   python -m backend.drive autorizar --config private/local-test/drive.json
+   ```
+
+With `--drive-config`, the server marks a publication pending and uploads the
+latest backup in a background thread after finishing a transfer and on a clean
+stop; at start it retries a pending or failed publication. Finishing never waits
+for the network and a Drive failure never affects ledger writes. State lives in
+`<backup-dir>/publicacion.json` and `GET /api/backups/status` reports it under
+`publicacion` (`estado`: `pendiente`, `publicado` or `error`, `sha256`,
+`intento`, `error`). The first upload creates the file; later ones update the
+same file id, recreating it only if it was deleted. An unchanged backup is not
+uploaded again. `iniciar.bat` passes the flag when `private/local-test/drive.json`
+exists. Manual commands:
+
+```sh
+python -m backend.drive publicar --config private/local-test/drive.json --db private/local-test/ledger.db --dir private/local-test/backups
+python -m backend.drive descargar --config <viewer>/drive.json --dest <viewer-dir>
+```
+
+`descargar` locates the file by its stored id or by name and app properties,
+checks its SHA-256, integrity, application id and schema version, and only then
+atomically replaces `<dest>/snapshot.db` and writes `<dest>/snapshot.json`
+(`published_at`, `sha256`, `schema_version`, `downloaded_at`). On any failure the
+previous snapshot is kept and the command exits with status 1. An expired or
+revoked authorization asks to run `autorizar` again.
+
+## Read-only viewer
+
+A separate application shows a verified snapshot to one local user without
+login, for example on a laptop while the main PC is off:
+
+```sh
+python -m backend.viewer --snapshot-dir DIR [--bind 127.0.0.1] [--port 8080] [--frontend frontend/dist]
+```
+
+It listens on a loopback address only (127.0.0.1 or ::1, default port 8080);
+other addresses are rejected. Open `http://127.0.0.1:8080/` exactly: the Host
+and Origin checks of the writer server apply. The compiled interface comes from
+`frontend/dist` unless `--frontend` points to another build.
+
+`DIR` contains `snapshot.db`, a complete single-file ledger, and
+`snapshot.json` with `published_at`, `sha256`, `schema_version`,
+`downloaded_at` and optionally `checked_at`. The downloader verifies the copy
+and replaces both files by atomic rename only. The viewer never runs
+migrations or creates files: each request opens `snapshot.db` with
+`mode=ro&immutable=1` and `PRAGMA query_only=ON`, so a replaced copy is used
+without restarting and no `-wal`/`-shm` files appear. A copy with another
+application ID or schema version, a damaged copy or a missing copy returns a
+Spanish 503 error.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | /api/health | Service status |
+| GET | /api/viewer/info | `solo_lectura`, `publicado`, `descargado`, `desactualizado`, `sin_copia`, `error` |
+| GET | /api/clients | Clients and balances, archived included |
+| GET | /api/clients/{id}/movements | Client history |
+| GET | /api/clients/{id}/reports/statement.pdf?from_movement_id=... | Same handler and PDF as the writer |
+
+No other route is registered, so every write method returns 404 or 405. The
+copy is `desactualizado` when it is missing or unusable, when no download or
+check is recorded, or when the latest one predates the current system boot
+(Linux `/proc/stat`, Windows uptime) or is older than seven days. The interface
+detects the viewer through `/api/viewer/info`, skips login, hides all write
+controls and shows the publication date, with a warning for stale copies.

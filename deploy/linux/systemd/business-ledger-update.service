@@ -1,0 +1,24 @@
+[Unit]
+Description=Business Ledger: update viewer code from GitHub Releases
+Documentation=file:///opt/business-ledger/current/deploy/linux/README.md
+# Runs once per boot. Failure or missing network is non-fatal: the viewer
+# is only ordered after this unit, it does not require it.
+Before=business-ledger-snapshot.service business-ledger-viewer.service
+ConditionPathExists=/opt/business-ledger/bin/actualizar.sh
+
+[Service]
+Type=oneshot
+# Stay "active" after the boot run so later viewer restarts do not repeat it.
+RemainAfterExit=yes
+ExecStart=/opt/business-ledger/bin/actualizar.sh
+# Network wait is capped inside the script (~15 s); installing new Python
+# wheels on a slow disk can take minutes, so allow a generous total.
+TimeoutStartSec=30min
+Nice=5
+IOSchedulingClass=best-effort
+IOSchedulingPriority=6
+NoNewPrivileges=yes
+UMask=0022
+
+[Install]
+WantedBy=default.target

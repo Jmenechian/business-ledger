@@ -55,7 +55,11 @@ export function sumAmounts(values: number[]): string {
   return sign + text.slice(0, -scale) + (fraction ? "." + fraction : "");
 }
 
-export function timestampLabel(value: string): string {
+export function timestampLabel(
+  value: string | null,
+  includeTime = true,
+): string {
+  if (!value || !Number.isFinite(new Date(value).getTime())) return "—";
   const parts = new Intl.DateTimeFormat("es-AR", {
     timeZone: "America/Buenos_Aires",
     year: "numeric",
@@ -67,7 +71,8 @@ export function timestampLabel(value: string): string {
   }).formatToParts(new Date(value));
   const part = (type: string) =>
     parts.find((item) => item.type === type)?.value ?? "";
-  return `${dateLabel(`${part("year")}-${part("month")}-${part("day")}`)} · ${part("hour")}:${part("minute")}`;
+  const date = dateLabel(`${part("year")}-${part("month")}-${part("day")}`);
+  return includeTime ? `${date} · ${part("hour")}:${part("minute")}` : date;
 }
 export function dateLabel(value: string | null): string {
   if (!value) return "—";
@@ -75,11 +80,7 @@ export function dateLabel(value: string | null): string {
   return `${day}-${months[Number(month) - 1]}-${year}`;
 }
 export function balanceLabel(balance: number): string {
-  return balance > 0
-    ? "Saldo pendiente"
-    : balance < 0
-      ? "A favor del cliente"
-      : "Cuenta al día";
+  return balance > 0 ? "Nos debe" : balance < 0 ? "A su favor" : "Al día";
 }
 export function unitPrice(row: {
   precio_unitario: number | null;

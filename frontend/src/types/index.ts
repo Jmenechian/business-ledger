@@ -1,4 +1,13 @@
+export interface MovementDraft {
+  detalle: string;
+  cant: string;
+  precio: string;
+  haber: string;
+  n_remito: string;
+  fecha: string;
+}
 export interface Client {
+  archived?: boolean;
   id: number;
   nombre: string;
   saldo: number;
@@ -38,6 +47,7 @@ export interface LedgerAPI {
   login(password: string): Promise<void>;
   logout(): Promise<void>;
   createClient(name: string): Promise<Client>;
+  archiveClient(id: number, archived: boolean): Promise<Client>;
   createMovement(
     client: number,
     kind: MovementKind,
@@ -60,6 +70,13 @@ export interface LedgerAPI {
   workSessions(): Promise<WorkSession[]>;
   startWorkSession(key: string): Promise<WorkSession>;
   finishWorkSession(id: number): Promise<WorkSession>;
+  backupStatus(): Promise<BackupStatus>;
+}
+
+export interface BackupStatus {
+  activo: boolean;
+  ultimo: string | null;
+  error: string | null;
 }
 
 export interface PriceReference {

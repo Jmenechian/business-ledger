@@ -1,0 +1,22 @@
+[Unit]
+Description=Business Ledger: read-only viewer on http://127.0.0.1:8080
+Documentation=file:///opt/business-ledger/current/deploy/linux/README.md
+# Ordering only: at boot the viewer waits for the update and download
+# attempts, but starts with the last good copy if either fails.
+After=business-ledger-update.service business-ledger-snapshot.service
+ConditionPathExists=/opt/business-ledger/current/.venv/bin/python
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/business-ledger/current
+ExecStart=/opt/business-ledger/current/.venv/bin/python -m backend.viewer \
+    --snapshot-dir %h/.local/share/business-ledger/snapshot \
+    --bind 127.0.0.1 --port 8080 \
+    --frontend /opt/business-ledger/current/frontend/dist
+Restart=on-failure
+RestartSec=5s
+NoNewPrivileges=yes
+UMask=0077
+
+[Install]
+WantedBy=default.target

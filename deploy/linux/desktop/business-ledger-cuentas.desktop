@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Cuentas
+Comment=Ver las cuentas de los clientes (solo lectura)
+Exec=/opt/business-ledger/bin/abrir-cuentas.sh
+Icon=x-office-address-book
+Terminal=false
+Categories=Office;
+StartupNotify=false

@@ -23,6 +23,11 @@ export default defineConfig({
       url: "http://127.0.0.1:4177/api/health",
       reuseExistingServer: false,
     },
+    {
+      command: "node tests/start-api.mjs --viewer",
+      url: "http://127.0.0.1:4178/api/health",
+      reuseExistingServer: false,
+    },
   ],
   projects: [
     {

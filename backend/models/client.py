@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, StringConstraints
+from pydantic import BaseModel, ConfigDict, StrictBool, StringConstraints
 
 
 class ClientCreate(BaseModel):
@@ -10,8 +10,14 @@ class ClientCreate(BaseModel):
     ]
 
 
+class ClientArchive(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    archived: StrictBool
+
+
 class Client(BaseModel):
     id: int
     nombre: str
     saldo: int | float
     created_at: str
+    archived: bool = False

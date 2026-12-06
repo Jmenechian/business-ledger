@@ -29,6 +29,7 @@ from backend.models.report import Statement
 GREEN = colors.Color(0.063, 0.486, 0.255)
 PALE = colors.Color(0.973, 0.98, 0.973)
 BLUE = colors.HexColor("#164dff")
+RED = colors.HexColor("#b42318")
 MONTHS = ("Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic")
 WIDTH = A4[0] - 2 * 28.35
 COLUMNS = [39.69, 158.74, 56.69, 51.02, 62.36, 56.69, 56.69, WIDTH - 481.88]
@@ -172,6 +173,8 @@ def render_statement(report: Statement) -> bytes:
         for column, text in enumerate(values):
             align = TA_LEFT if column == 1 else TA_CENTER if column in (0, 3, 4) else TA_RIGHT
             color = BLUE if payment and column != 7 else colors.HexColor("#111111")
+            if column == 7 and row.saldo < 0:
+                color = RED
             cell = paragraph(text, align=align, color=color)
             cells.append(cell)
         data.append(cells)
@@ -207,6 +210,7 @@ def render_statement(report: Statement) -> bytes:
             align=TA_RIGHT,
             font="Helvetica-Bold",
             size=11,
+            color=RED if report.final_balance < 0 else colors.black,
         ),
     ]
     story.append(KeepTogether(ending))

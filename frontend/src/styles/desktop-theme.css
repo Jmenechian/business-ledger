@@ -1,0 +1,219 @@
+@media screen and (min-width: 801px) {
+  :root[data-desktop-theme="dark"] {
+    color-scheme: dark;
+    color: #e1e9e5;
+    background: #111916;
+    --green: #8bd5af;
+    --green-dark: #b3e7c9;
+    --muted: #a5b6ac;
+    --border: #34483e;
+    --mint: #233c2f;
+  }
+  [data-desktop-theme="dark"]
+    :is(
+      .topbar,
+      .sidebar,
+      .ledger-panel,
+      .account-overview,
+      .selection-panel,
+      .account-item,
+      .login-card,
+      .form-dialog
+    ) {
+    background: #1a2620;
+    color: #e1e9e5;
+    border-color: #34483e;
+  }
+  [data-desktop-theme="dark"]
+    :is(
+      .brand,
+      .row-select,
+      .client-info strong,
+      .balance-summary strong,
+      .toolbar-label,
+      .panel-heading h2,
+      .empty-state h2,
+      .empty-state h3,
+      label,
+      .work-session-info strong,
+      .group-events strong
+    ) {
+    color: #e1e9e5;
+  }
+  [data-desktop-theme="dark"]
+    :is(
+      .subtitle,
+      .eyebrow,
+      .section-label,
+      .muted,
+      .breadcrumb,
+      .balance-note,
+      .record-order,
+      .workspace-note,
+      .workspace-footer,
+      .client-info > span,
+      .sidebar-foot,
+      .sidebar-foot small,
+      .selection-info small,
+      .protected-label,
+      .account-balance > span,
+      .topbar-section,
+      .form-kicker,
+      .optional,
+      .price-adjustments,
+      .form-total small,
+      .work-session-info p,
+      .work-session-info small,
+      .group-events small,
+      .group-history small,
+      .summary-counts,
+      .group-totals span,
+      .group-client,
+      .price-suggestions p
+    ) {
+    color: #a5b6ac;
+  }
+  [data-desktop-theme="dark"]
+    :is(
+      .client-avatar,
+      .account-avatar,
+      .count,
+      .selection-index,
+      .work-icon,
+      .work-counter,
+      .payment-tag,
+      .demo-badge
+    ) {
+    background: #294434;
+    color: #a7dfb8;
+    border-color: #45634e;
+  }
+  [data-desktop-theme="dark"]
+    :is(.client-item.selected, .client-item:hover, .account-item:hover) {
+    background: #293f32;
+  }
+  [data-desktop-theme="dark"]
+    :is(
+      .search-box,
+      .money-input,
+      .password-field,
+      input:not([type="checkbox"])
+    ) {
+    background: #111c16;
+    color: #e1e9e5;
+    border-color: #45634e;
+  }
+  [data-desktop-theme="dark"] input::placeholder {
+    color: #91a598;
+  }
+  [data-desktop-theme="dark"]
+    :is(
+      .button.secondary,
+      .price-adjustments button,
+      .price-reference,
+      .group-history button
+    ) {
+    background: #243b2e;
+    color: #c0e6ce;
+    border-color: #45634e;
+  }
+  [data-desktop-theme="dark"]
+    :is(
+      .button.secondary:hover,
+      .price-reference:hover,
+      .group-history button:hover
+    ) {
+    background: #304d3c;
+  }
+  [data-desktop-theme="dark"] .button.primary {
+    background: #82cca1;
+    color: #102819;
+    border-color: #82cca1;
+  }
+  [data-desktop-theme="dark"] .button.primary:hover {
+    background: #a1e3bd;
+  }
+  [data-desktop-theme="dark"] :is(.icon-button, .add-client) {
+    color: #b4d5bf;
+  }
+  [data-desktop-theme="dark"] .table-scroll th {
+    background: #294b38;
+    color: #e1efe5;
+  }
+  [data-desktop-theme="dark"] .table-scroll td {
+    color: #c2d1c7;
+    border-color: #2b3b31;
+  }
+  [data-desktop-theme="dark"] .table-scroll tbody tr:nth-child(even) {
+    background: #1d2b23;
+  }
+  [data-desktop-theme="dark"] .table-scroll tbody tr.payment-row {
+    background: #20382a;
+  }
+  [data-desktop-theme="dark"] .table-scroll tbody tr:hover {
+    background: #2b4434;
+  }
+  [data-desktop-theme="dark"] .table-scroll tr.selected-row {
+    background: #365740 !important;
+    box-shadow: inset 3px 0 #a2dfb4;
+  }
+  [data-desktop-theme="dark"] .table-scroll .balance-cell {
+    color: #d6e8db !important;
+    background: transparent;
+  }
+  [data-desktop-theme="dark"] .table-scroll .reference-cell {
+    color: #a5b6ac !important;
+  }
+  [data-desktop-theme="dark"] .payment-amount {
+    color: #91d5a7 !important;
+  }
+  [data-desktop-theme="dark"]
+    :is(
+      .credit-text,
+      .table-scroll .balance-cell.credit-text,
+      .balance-summary.credit strong
+    ) {
+    color: #ff9b96 !important;
+  }
+  [data-desktop-theme="dark"]
+    :is(
+      .table-foot,
+      .dialog-footer,
+      .work-session,
+      .form-total,
+      .group-totals,
+      .journal-note,
+      .group-event-action
+    ) {
+    background: #203226;
+    color: #bdd8c4;
+    border-color: #34483e;
+  }
+  [data-desktop-theme="dark"]
+    :is(
+      .dialog-header,
+      .optional-fields,
+      .group-client,
+      .group-events li,
+      .suggestion-product,
+      .workspace-footer,
+      .sidebar-foot,
+      .panel-heading
+    ) {
+    border-color: #34483e;
+  }
+  [data-desktop-theme="dark"] .group-totals strong {
+    color: #a4dbb4;
+  }
+  [data-desktop-theme="dark"] :is(.form-error, .error-notice) {
+    background: #3c2522;
+    color: #ffb7a9;
+    border-color: #70443b;
+  }
+  [data-desktop-theme="dark"] .danger-quiet {
+    color: #ffaaa3;
+  }
+  [data-desktop-theme="dark"] .form-dialog::backdrop {
+    background: #040b08aa;
+  }
+}
