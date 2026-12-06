@@ -222,9 +222,9 @@ The response is an attachment with a safe filename and no-store caching. Downloa
 
 ## Windows LAN HTTP mode
 
-`iniciar-lan.bat` starts the existing evaluation ledger on a selected private IPv4 interface over HTTP port 8443. It uses the same database and password as `iniciar.bat`, without generating or installing certificates. Only one instance should run; stop the current server before switching modes. The original `iniciar.bat` remains the loopback HTTPS launcher.
+`iniciar-lan.bat` starts the existing evaluation ledger on a selected private IPv4 interface over HTTP port 8443. It uses the same database as `iniciar.bat` but its own password file, `password-lan.json`, without generating or installing certificates. Because HTTP exposes the password to anyone observing the network, the first LAN start asks for a separate password and rejects one equal to the HTTPS password. Only one instance should run; stop the current server before switching modes. The original `iniciar.bat` remains the loopback HTTPS launcher.
 
-The LAN launcher selects active RFC1918 IPv4 addresses from network adapters that are up; it does not require Windows to label the network **Private**. When several addresses are available, it automatically prefers the adapter with the best default route. It asks only if Windows has no clear preferred route. To select explicitly:
+The LAN launcher selects active RFC1918 IPv4 addresses from network adapters that are up; it does not require Windows to label the network **Private**. An adapter that is up without a usable IPv4 address is skipped. When several addresses are available, hardware Wi-Fi/Ethernet adapters are preferred over VPN and virtual adapters, then the adapter with the best active default route; the console prints the automatic choice. It asks only if Windows has no clear preferred route. Arguments given to `iniciar-lan.bat` and `habilitar-lan.bat` are forwarded, so `iniciar-lan.bat -DireccionLAN 192.168.50.10` also works. To select explicitly:
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/iniciar.ps1 -Lan -DireccionLAN 192.168.50.10
@@ -232,12 +232,12 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/iniciar.ps1 -Lan
 
 The console prints the exact URL. Open that same URL on the server PC, other PCs or Android browsers on the same local network. Password entry remains required. HTTP transmits credentials, cookies and account data without transport encryption; use this explicit mode only where that tradeoff is accepted. It does not enable Internet access or router port forwarding.
 
-If Windows Firewall blocks inbound access, run `habilitar-lan.bat` as administrator on the server after its Python environment exists. This creates an application-specific rule for the selected local address, TCP 8443, Private profile and local subnet only. If Windows labels the selected network **Public**, the rule will not apply until that trusted network is manually changed to Private in Windows settings. The rule targets the actual base Python process image used by the virtual environment. It does not change the network profile, disable the firewall or modify router settings. The script prints the exact removal command. Re-run it if the selected address or Python installation changes. Failure while replacing the application rule can leave LAN access disabled; rerun after correcting the reported issue. Reserving the server address in the router can prevent URL changes, but router configuration is separate.
+If Windows Firewall blocks inbound access, run `habilitar-lan.bat` as administrator on the server after its Python environment exists. This creates an application-specific rule for TCP 8443, Private profile and local subnet only. It is not tied to one local address, so a DHCP address change does not silently block access. If Windows labels the selected network **Public**, the rule will not apply until that trusted network is manually changed to Private in Windows settings. The rule targets the actual base Python process image used by the virtual environment. It does not change the network profile, disable the firewall or modify router settings. The script prints the exact removal command. Re-run it if the Python installation changes. Failure while replacing the application rule can leave LAN access disabled; rerun after correcting the reported issue. Reserving the server address in the router can prevent URL changes, but router configuration is separate.
 
 Without the Windows launcher, opt in explicitly:
 
 ```sh
-python -m backend.server --db data/ledger.db --bind 192.168.50.10 --port 8443 --origin http://192.168.50.10:8443 --allow-http --password-file private/password.json
+python -m backend.server --db data/ledger.db --bind 192.168.50.10 --port 8443 --origin http://192.168.50.10:8443 --allow-http --password-file private/password-lan.json
 ```
 
 HTTP mode rejects public/wildcard bind addresses, public origins and TLS file arguments. HTTPS continues to require its certificate and key. Both modes enforce the configured Host/Origin, password, session expiry and SameSite/HttpOnly cookies. HTTP uses a distinct `ledger-http` cookie without Secure; HTTPS retains `__Host-ledger` with Secure. Restarting revokes all authentication sessions.
