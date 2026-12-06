@@ -51,9 +51,17 @@ try {
             Import-Certificate -FilePath (Join-Path $runtime 'localhost.cer') -CertStoreLocation Cert:\CurrentUser\Root | Out-Null
         }
     }
-    $passwordFile = Join-Path $runtime 'password.json'
+    # LAN mode sends the password unencrypted, so it never shares the HTTPS password.
+    $securePasswordFile = Join-Path $runtime 'password.json'
+    $passwordFile = if ($Lan) { Join-Path $runtime 'password-lan.json' } else { $securePasswordFile }
     if (-not (Test-Path -LiteralPath $passwordFile)) {
-        & $python -m backend.password --out $passwordFile
+        $passwordArguments = @('-m', 'backend.password', '--out', $passwordFile)
+        if ($Lan) {
+            Write-Host 'El modo LAN usa su propia contrasena porque viaja sin cifrar por la red.' -ForegroundColor Yellow
+            Write-Host 'Elegi una contrasena distinta a la del modo seguro (iniciar.bat).' -ForegroundColor Yellow
+            $passwordArguments += @('--different-from', $securePasswordFile)
+        }
+        & $python @passwordArguments
         if ($LASTEXITCODE -ne 0) { throw 'No se pudo configurar la contrasena.' }
     }
     $database = Join-Path $runtime 'ledger.db'
@@ -62,7 +70,8 @@ try {
     }
     Write-Host "Acceso: $origin"
     if ($Lan) {
-        Write-Host 'Modo HTTP de red local: la conexion no esta cifrada.'
+        Write-Host 'Modo HTTP de red local: la conexion NO esta cifrada.' -ForegroundColor Yellow
+        Write-Host 'Cualquier equipo de la misma red puede ver la contrasena LAN al iniciar sesion. Usalo solo en redes de confianza.' -ForegroundColor Yellow
         Write-Host 'Abri esa misma direccion en las PCs y celulares de la misma red.'
         Write-Host 'Si no conecta, habilita la regla con habilitar-lan.bat como administrador; requiere perfil de red Privado en Windows.'
     }

@@ -122,3 +122,54 @@ function Read-Host { throw 'A single best default route should be automatic' }
 if ((Get-LedgerLanAddress) -ne '192.168.0.11') { throw 'Default-route adapter not selected' }
 """,
     )
+
+
+def test_active_adapter_without_ipv4_is_skipped(tmp_path):
+    run_synthetic(
+        tmp_path,
+        r"""
+function Get-NetAdapter {
+    [pscustomobject]@{InterfaceIndex=1;Status='Up'}
+    [pscustomobject]@{InterfaceIndex=2;Status='Up'}
+}
+function Get-NetIPAddress {
+    [CmdletBinding()]
+    param($InterfaceIndex,$AddressFamily,$AddressState)
+    if ($InterfaceIndex -eq 2) {
+        Write-Error 'No matching MSFT_NetIPAddress objects found' -Category ObjectNotFound
+        return
+    }
+    [pscustomobject]@{IPAddress='192.168.0.11';InterfaceAlias='Wi-Fi';InterfaceIndex=1}
+}
+if ((Get-LedgerLanAddress) -ne '192.168.0.11') { throw 'IPv4-less adapter broke selection' }
+""",
+    )
+
+
+def test_hardware_adapter_preferred_over_vpn_default_route(tmp_path):
+    run_synthetic(
+        tmp_path,
+        r"""
+function Get-NetAdapter {
+    [pscustomobject]@{InterfaceIndex=1;Status='Up';HardwareInterface=$true}
+    [pscustomobject]@{InterfaceIndex=2;Status='Up';HardwareInterface=$false}
+}
+function Get-NetIPAddress {
+    param($InterfaceIndex,$AddressFamily,$AddressState)
+    if ($InterfaceIndex -eq 1) {
+        [pscustomobject]@{IPAddress='192.168.1.20';InterfaceAlias='Wi-Fi';InterfaceIndex=1}
+    } else {
+        [pscustomobject]@{IPAddress='10.8.0.5';InterfaceAlias='VPN';InterfaceIndex=2}
+    }
+}
+function Get-NetRoute {
+    param($DestinationPrefix,$PolicyStore)
+    if ($PolicyStore -ne 'ActiveStore') { throw 'Only live routes may be used' }
+    [pscustomobject]@{InterfaceIndex=2;RouteMetric=1}
+    [pscustomobject]@{InterfaceIndex=1;RouteMetric=50}
+}
+function Get-NetIPInterface { [pscustomobject]@{InterfaceMetric=1} }
+function Read-Host { throw 'A single hardware adapter should be automatic' }
+if ((Get-LedgerLanAddress) -ne '192.168.1.20') { throw 'VPN address chosen over Wi-Fi' }
+""",
+    )

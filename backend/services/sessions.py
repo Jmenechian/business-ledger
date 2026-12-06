@@ -14,6 +14,10 @@ from backend.services.passwords import Credential
 COOKIE_NAME = "__Host-ledger"
 SESSION_LIFETIME = 8 * 60 * 60
 IDLE_LIFETIME = 30 * 60
+LOGIN_WINDOW = 60
+CLIENT_ATTEMPTS = 5
+GLOBAL_ATTEMPTS = 30
+TRACKED_CLIENTS = 256
 
 
 @dataclass
@@ -42,14 +46,30 @@ class AuthService:
         self.sessions: dict[bytes, Session] = {}
         self.window = clock()
         self.attempts = 0
+        # Per-device windows: one device guessing cannot lock out the others.
+        self.client_windows: dict[str, list[float]] = {}
 
-    def login(self, password: str, prior_token: str = "") -> Login:
+    def login(self, password: str, prior_token: str = "", client: str = "") -> Login:
         with self.lock:
             now = self.clock()
-            if now - self.window >= 60:
+            if now - self.window >= LOGIN_WINDOW:
                 self.window, self.attempts = now, 0
-            if self.attempts >= 5:
-                raise LoginLimit(max(1, math.ceil(60 - (now - self.window))))
+            self.client_windows = {
+                key: value
+                for key, value in self.client_windows.items()
+                if now - value[0] < LOGIN_WINDOW
+            }
+            window = self.client_windows.get(client)
+            if window is not None and window[1] >= CLIENT_ATTEMPTS:
+                raise LoginLimit(max(1, math.ceil(LOGIN_WINDOW - (now - window[0]))))
+            # The global cap still bounds total guessing and memory across many addresses.
+            if self.attempts >= GLOBAL_ATTEMPTS or (
+                window is None and len(self.client_windows) >= TRACKED_CLIENTS
+            ):
+                raise LoginLimit(max(1, math.ceil(LOGIN_WINDOW - (now - self.window))))
+            if window is None:
+                window = self.client_windows[client] = [now, 0]
+            window[1] += 1
             self.attempts += 1
         # Hashing happens on route worker threads, never on the ASGI event loop.
         # Only one 64 MiB calculation runs at a time; session lookups stay fast.

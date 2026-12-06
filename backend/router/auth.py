@@ -11,7 +11,11 @@ router = APIRouter(prefix="/auth", tags=["Autenticación"], route_class=ExactJSO
 @router.post("/login")
 def login(input: LoginRequest, request: Request, response: Response):
     result = auth_controller.login(
-        request.app.state.auth, input, request.cookies.get(request.app.state.cookie_name, "")
+        request.app.state.auth,
+        input,
+        request.cookies.get(request.app.state.cookie_name, ""),
+        # Direct socket peer only; proxy headers are never trusted.
+        request.client.host if request.client else "",
     )
     response.set_cookie(
         request.app.state.cookie_name,

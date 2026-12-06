@@ -22,13 +22,14 @@ try {
     finally { $hasher.Dispose() }
     $suffix = ([BitConverter]::ToString($digest)).Replace('-', '').Substring(0, 12)
     $ruleName = "BusinessLedger-LAN-$suffix"
-    Write-Host "Se habilitara TCP 8443 solo en red Privada, direccion $address y subred local."
+    # No fixed LocalAddress: a DHCP change must not silently break access.
+    Write-Host 'Se habilitara TCP 8443 solo en red Privada, subred local y para este Python.'
     $existing = Get-NetFirewallRule -Name $ruleName -PolicyStore PersistentStore -ErrorAction SilentlyContinue
     if ($existing) {
         if ($existing.Group -ne 'Business Ledger') { throw 'Ya existe una regla ajena con ese nombre; no se modifica.' }
         Remove-NetFirewallRule -Name $ruleName -PolicyStore PersistentStore | Out-Null
     }
-    New-NetFirewallRule -Name $ruleName -DisplayName 'Business Ledger - LAN privada' -Group 'Business Ledger' -PolicyStore PersistentStore -Direction Inbound -Action Allow -Enabled True -Protocol TCP -LocalPort 8443 -LocalAddress $address -RemoteAddress LocalSubnet -Profile Private -Program $runtimeExecutable -EdgeTraversalPolicy Block | Out-Null
+    New-NetFirewallRule -Name $ruleName -DisplayName 'Business Ledger - LAN privada' -Group 'Business Ledger' -PolicyStore PersistentStore -Direction Inbound -Action Allow -Enabled True -Protocol TCP -LocalPort 8443 -RemoteAddress LocalSubnet -Profile Private -Program $runtimeExecutable -EdgeTraversalPolicy Block | Out-Null
     Write-Host "Regla habilitada. Inicia iniciar-lan.bat y abri http://${address}:8443."
     Write-Host "Para quitar esta regla: Remove-NetFirewallRule -Name '$ruleName'"
 } catch {
