@@ -1,11 +1,15 @@
+import pytest
 from fastapi.testclient import TestClient
 
 from backend.main import create_app
+from backend.services.errors import LedgerError
 from backend.services.sessions import (
     COOKIE_NAME,
+    GLOBAL_ATTEMPTS,
     IDLE_LIFETIME,
     SESSION_LIFETIME,
     AuthService,
+    LoginLimit,
 )
 
 
@@ -122,3 +126,23 @@ def test_logout_revokes_cookie_and_cannot_be_cross_origin(client):
     assert not client.app.state.auth.authenticate(token)
     assert client.get("/api/clients").status_code == 401
     assert client.post("/api/auth/logout").status_code == 401
+
+
+def test_login_throttling_is_per_device_with_global_cap(credential, synthetic_password):
+    now = [0.0]
+    auth = AuthService(credential, clock=lambda: now[0])
+    for _ in range(5):
+        with pytest.raises(LedgerError):
+            auth.login("wrong", client="192.168.0.50")
+    with pytest.raises(LoginLimit):
+        auth.login(synthetic_password, client="192.168.0.50")
+    # Another device on the same network still logs in normally.
+    assert auth.login(synthetic_password, client="192.168.0.11").token
+    for index in range(GLOBAL_ATTEMPTS - auth.attempts):
+        with pytest.raises(LedgerError):
+            auth.login("wrong", client=f"10.0.0.{index}")
+    with pytest.raises(LoginLimit):
+        auth.login(synthetic_password, client="192.168.0.12")
+    now[0] += 60
+    assert auth.login(synthetic_password, client="192.168.0.50").token
+    assert len(auth.client_windows) == 1
