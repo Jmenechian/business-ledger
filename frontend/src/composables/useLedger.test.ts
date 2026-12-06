@@ -23,6 +23,22 @@ describe("ledger coordination and safe retries", () => {
       "Transferencia guardada, pero falló el backup: no se pudo crear el backup local.",
     );
   });
+  it("reports a missing secure random source without locking the interface", async () => {
+    const ledger = useLedger(demoAPI());
+    await ledger.refresh(1);
+    vi.stubGlobal("crypto", undefined);
+    try {
+      await ledger.startWorkSession();
+      expect(ledger.busy.value).toBe(false);
+      expect(ledger.error.value).toContain("clave segura");
+      ledger.error.value = "";
+      ledger.openEditor("delivery");
+      expect(ledger.editor.value).toBeNull();
+      expect(ledger.error.value).toContain("clave segura");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
   it("opens the overview without fetching history and keeps navigation explicit", async () => {
     const api = demoAPI();
     api.movements = vi.fn(api.movements);

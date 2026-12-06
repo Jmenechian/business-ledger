@@ -157,12 +157,19 @@ export function useLedger(api: LedgerAPI) {
     )
       return;
     formError.value = "";
+    let key: string;
+    try {
+      key = newRequestKey();
+    } catch (value) {
+      handleError(value);
+      return;
+    }
     editor.value = {
       client: { ...current.value },
       kind,
       row,
       fields: row ? undefined : drafts.get(`${current.value.id}:${kind}`),
-      key: newRequestKey(),
+      key,
       uncertain: false,
       session: workSession.value?.id,
     };
@@ -297,8 +304,9 @@ export function useLedger(api: LedgerAPI) {
     if (busy.value) return;
     busy.value = true;
     error.value = "";
-    startKey ||= newRequestKey();
     try {
+      // Inside try: a missing secure random source must not leave busy stuck.
+      startKey ||= newRequestKey();
       const group = await api.startWorkSession(startKey);
       startKey = "";
       if (group.ended_at) summary.value = group;
